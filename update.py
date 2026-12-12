@@ -1,0 +1,278 @@
+"""Half Goals updater.
+
+Downloads this season's results (with half-time scores) and the upcoming
+fixtures for the English leagues from football-data.co.uk (free, no key),
+stores them in halfgoals.db (SQLite), works out the chance of a goal in each
+half for each upcoming match, and writes data.js for index.html to show.
+
+Run it by double-clicking run.bat (or: python update.py).
+Uses only Python's built-in modules, so nothing extra to install.
+"""
+import csv
+import io
+import json
+import math
+import os
+import sqlite3
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(HERE, "halfgoals.db")
+SETTINGS_PATH = os.path.join(HERE, "settings.ini")
+OUT_PATH = os.path.join(HERE, "data.js")
+BASE = "https://www.football-data.co.uk"
+
+# football-data.co.uk division codes
+LEAGUES = [
+    ("E0", "Premier League", "England"),
+    ("E1", "Championship", "England"),
+    ("E2", "League One", "England"),
+    ("E3", "League Two", "England"),
+    ("EC", "National League", "England"),
+    ("SC0", "Premiership", "Scotland"),
+    ("SC1", "Championship", "Scotland"),
+    ("SC2", "League One", "Scotland"),
+    ("SC3", "League Two", "Scotland"),
+    ("D1", "Bundesliga", "Germany"),
+    ("D2", "2. Bundesliga", "Germany"),
+    ("SP1", "La Liga", "Spain"),
+    ("SP2", "Segunda", "Spain"),
+    ("I1", "Serie A", "Italy"),
+    ("I2", "Serie B", "Italy"),
+    ("F1", "Ligue 1", "France"),
+    ("F2", "Ligue 2", "France"),
+    ("N1", "Eredivisie", "Netherlands"),
+    ("B1", "Pro League", "Belgium"),
+    ("P1", "Primeira Liga", "Portugal"),
+    ("T1", "Super Lig", "Turkey"),
+    ("G1", "Super League", "Greece"),
+]
+K = 10  # smoothing: teams are pulled towards the league average until they have played plenty of games
+
+
+def load_settings():
+    """Reads season and days_ahead from settings.ini; both optional."""
+    vals = {}
+    if os.path.exists(SETTINGS_PATH):
+        with open(SETTINGS_PATH, encoding="utf-8-sig", errors="ignore") as f:
+            for raw in f.read().splitlines():
+                line = raw.strip()
+                if "=" in line and not line.startswith(("#", ";", "[")):
+                    k, v = line.split("=", 1)
+                    vals[k.strip().lower()] = v.strip()
+    try:
+        season = int(vals.get("season", 2026))
+        days = int(vals.get("days_ahead", 14))
+    except ValueError:
+        sys.exit("In settings.ini, season and days_ahead must be plain numbers.")
+    return season, days
+
+
+def download(url):
+    """Returns the file's text. Falls back to Windows' built-in curl if Python can't verify the site."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "HalfGoals/1.0"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        sys.exit("Could not download %s (%s)" % (url, e))
+    except urllib.error.URLError as e:
+        try:
+            out = subprocess.run(["curl", "-s", "-S", "-L", "-w", "\n%{http_code}", url],
+                                 capture_output=True, timeout=90)
+        except (OSError, subprocess.TimeoutExpired):
+            sys.exit("Could not download %s (%s)" % (url, e))
+        if out.returncode != 0:
+            sys.exit("Could not download %s (%s)" % (url, out.stderr.decode(errors="ignore").strip() or e))
+        raw, _, code = out.stdout.rpartition(b"\n")
+        if code.strip() == b"404":
+            return None
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
+def rows(text):
+    if not text:
+        return []
+    return [r for r in csv.DictReader(io.StringIO(text)) if r.get("HomeTeam")]
+
+
+def parse_when(date, time):
+    date = (date or "").strip()
+    d = None
+    for fmt in ("%d/%m/%Y", "%d/%m/%y"):
+        try:
+            d = datetime.strptime(date, fmt)
+            break
+        except ValueError:
+            pass
+    if not d:
+        return None
+    t = (time or "").strip() or "15:00"
+    try:
+        hh, mm = t.split(":")[:2]
+        d = d.replace(hour=int(hh), minute=int(mm))
+    except ValueError:
+        pass
+    return d
+
+
+def num(v):
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def db():
+    con = sqlite3.connect(DB_PATH)
+    cols = [r[1] for r in con.execute("PRAGMA table_info(matches)")]
+    if cols and "league" not in cols:  # old test version of the database: start fresh
+        con.executescript("DROP TABLE IF EXISTS predictions; DROP TABLE IF EXISTS matches;"
+                          "DROP TABLE IF EXISTS teams; DROP TABLE IF EXISTS leagues;")
+    con.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS leagues (
+            code TEXT PRIMARY KEY, name TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS teams (
+            name TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS matches (
+            id TEXT PRIMARY KEY,               -- league|date|home team
+            league TEXT NOT NULL REFERENCES leagues(code),
+            season INTEGER NOT NULL,
+            kickoff TEXT NOT NULL,             -- UK time, YYYY-MM-DDTHH:MM
+            home TEXT NOT NULL REFERENCES teams(name),
+            away TEXT NOT NULL REFERENCES teams(name),
+            ht_home INTEGER, ht_away INTEGER,  -- half-time score (empty until played)
+            ft_home INTEGER, ft_away INTEGER); -- full-time score
+        CREATE INDEX IF NOT EXISTS ix_matches_league ON matches(league, season);
+        CREATE TABLE IF NOT EXISTS predictions (
+            match_id TEXT PRIMARY KEY REFERENCES matches(id),
+            xg_1h REAL, xg_2h REAL, p_1h INTEGER, p_2h INTEGER,
+            calculated TEXT NOT NULL);
+        """
+    )
+    return con
+
+
+def save_match(con, code, season, r, played):
+    when = parse_when(r.get("Date"), r.get("Time"))
+    if not when:
+        return
+    home, away = r["HomeTeam"].strip(), r["AwayTeam"].strip()
+    ko = when.strftime("%Y-%m-%dT%H:%M")
+    mid = "%s|%s|%s" % (code, ko[:10], home)
+    for t in (home, away):
+        con.execute("INSERT OR IGNORE INTO teams VALUES (?)", (t,))
+    if played:
+        vals = [num(r.get(c)) for c in ("HTHG", "HTAG", "FTHG", "FTAG")]
+        if None in vals:
+            return
+        con.execute("INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (mid, code, season, ko, home, away, *vals))
+    else:
+        # don't overwrite a result we already have
+        con.execute("INSERT OR IGNORE INTO matches VALUES (?,?,?,?,?,?,NULL,NULL,NULL,NULL)",
+                    (mid, code, season, ko, home, away))
+
+
+def team_stats(con, code, season):
+    """Goals scored/conceded per game in each half, per team, plus league averages."""
+    res = con.execute(
+        """SELECT home, away, ht_home, ht_away, ft_home, ft_away FROM matches
+           WHERE league=? AND season=? AND ft_home IS NOT NULL""", (code, season)).fetchall()
+    s, tot = {}, [0, 0]
+    for h, a, hh, ha, fh, fa in res:
+        h2, a2 = fh - hh, fa - ha  # second-half goals
+        for t, f1, c1, f2, c2 in ((h, hh, ha, h2, a2), (a, ha, hh, a2, h2)):
+            x = s.setdefault(t, [0, 0, 0, 0, 0])
+            x[0] += 1; x[1] += f1; x[2] += c1; x[3] += f2; x[4] += c2
+        tot[0] += hh + ha
+        tot[1] += h2 + a2
+    n = len(res)
+    avg = [tot[0] / (2 * n), tot[1] / (2 * n)] if n else [0.55, 0.75]
+    return s, [max(v, 0.05) for v in avg], n
+
+
+def expected(s, avg, home, away):
+    out = []
+    for half in (0, 1):
+        a = avg[half]
+
+        def rate(team, col):
+            t = s.get(team, [0, 0, 0, 0, 0])
+            g = t[0]
+            per = t[col] / g if g else a
+            return (g * per + K * a) / (g + K)
+
+        sc, cc = (1, 2) if half == 0 else (3, 4)
+        out.append(rate(home, sc) * rate(away, cc) / a + rate(away, sc) * rate(home, cc) / a)
+    return out
+
+
+def main():
+    season, days = load_settings()
+    code_season = "%02d%02d" % (season % 100, (season + 1) % 100)  # 2026 -> 2627
+    con = db()
+
+    for code, name, country in LEAGUES:
+        con.execute("INSERT OR REPLACE INTO leagues VALUES (?,?)", (code, name))
+        print("Downloading %s %s results..." % (country, name))
+        res = rows(download("%s/mmz4281/%s/%s.csv" % (BASE, code_season, code)))
+        for r in res:
+            save_match(con, code, season, r, played=True)
+        print("  %d results" % len(res))
+
+    print("Downloading upcoming fixtures...")
+    fx = rows(download(BASE + "/fixtures.csv"))
+    codes = {c for c, _, _ in LEAGUES}
+    mine = []
+    for r in fx:
+        div = (r.get("Div") or r.get("﻿Div") or "").strip()
+        if div in codes:
+            mine.append(r)
+            save_match(con, div, season, r, played=False)
+    print("  %d fixtures in your leagues" % len(mine))
+    con.commit()
+
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    until = now.timestamp() + days * 86400
+    site = {"updated": now.strftime("%a %d %b %Y, %H:%M"), "season": season, "leagues": []}
+    for code, name, country in LEAGUES:
+        s, avg, played = team_stats(con, code, season)
+        lg = {"id": code, "name": name, "country": country, "played": played,
+              "avg": [round(avg[0] * 2, 2), round(avg[1] * 2, 2)], "fixtures": []}
+        for mid, ko, h, a in con.execute(
+                """SELECT id, kickoff, home, away FROM matches
+                   WHERE league=? AND season=? AND ft_home IS NULL AND kickoff>=?
+                   ORDER BY kickoff""", (code, season, today)).fetchall():
+            if datetime.strptime(ko, "%Y-%m-%dT%H:%M").timestamp() > until:
+                continue
+            e = expected(s, avg, h, a)
+            p = [round((1 - math.exp(-x)) * 100) for x in e]
+            con.execute("INSERT OR REPLACE INTO predictions VALUES (?,?,?,?,?,?)",
+                        (mid, e[0], e[1], p[0], p[1], now.isoformat()))
+            lg["fixtures"].append({"kickoff": ko, "home": h, "away": a,
+                                   "xg": [round(e[0], 2), round(e[1], 2)], "p": p,
+                                   "games": [s.get(h, [0])[0], s.get(a, [0])[0]]})
+        site["leagues"].append(lg)
+        print("%s %s: %d results used, %d upcoming fixtures" % (country, name, played, len(lg["fixtures"])))
+    con.commit()
+    con.close()
+
+    with open(OUT_PATH, "w", encoding="utf-8") as f:
+        f.write("window.HALFGOALS = " + json.dumps(site, ensure_ascii=False) + ";\n")
+    print("\nDone. Your site is opening now.")
+
+
+if __name__ == "__main__":
+    main()
