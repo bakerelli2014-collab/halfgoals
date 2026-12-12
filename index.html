@@ -5,100 +5,143 @@
 <title>Half Goals: chance of a goal in each half</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#EDF1ED;--surface:#FFFFFF;--ink:#13271B;--muted:#556659;--line:#C9D4CB;--h1:#D98E04;--h2:#2D6CDF;--pitch:#E3EBE3;--banner:#FFF1CF;--bannerink:#5B4300;box-sizing:border-box}
-@media (prefers-color-scheme:dark){:root{--bg:#0F1A13;--surface:#16251B;--ink:#E8F0EA;--muted:#97A99C;--line:#2C4033;--h1:#F2B441;--h2:#6B9BFF;--pitch:#1B2E21;--banner:#3A2E0B;--bannerink:#F6DFA0;color-scheme:dark}}
-*,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
-h1{font:700 40px/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:8px 0 6px;letter-spacing:.01em}
-.lede{color:var(--muted);margin:0 0 6px;max-width:60ch}
-.updated{font-size:13px;color:var(--muted);margin:0 0 16px}
-.note{background:var(--banner);color:var(--bannerink);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:16px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
-.chips button{flex:none;font:600 14px Barlow,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
-.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--h2);outline-offset:2px}
-h2{font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:28px 0 10px}
-h3{font:700 20px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:20px 0 6px}
-.tops{display:grid;gap:14px}
-@media (min-width:760px){.tops{grid-template-columns:1fr 1fr}}
-.top15{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.top15 h3{margin:0 0 8px}
-.a h3,.a .pct{color:var(--h1)}.b h3,.b .pct{color:var(--h2)}
+:root{
+--pitch:#0B6B3A;--pitch2:#0E8A4A;--line:rgba(255,255,255,.16);
+--bg:#F3F6F2;--card:#FFFFFF;--ink:#0F1F15;--muted:#5F6E64;--rule:#E1E8E2;
+--strong:#10A050;--strongbg:#E3F6EA;--mid:#E08A00;--midbg:#FFF2DC;--low:#8A968E;--lowbg:#EEF1EE;
+--h1:#F29A00;--h2:#2F6FE4;--gold:#F5B700;--silver:#B8C2CC;--bronze:#D98A4E}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Barlow,system-ui,"Segoe UI",sans-serif}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+
+/* header */
+header{background:radial-gradient(120% 140% at 85% -20%,#18A85C 0%,transparent 55%),repeating-linear-gradient(90deg,var(--pitch) 0 60px,#0A633A 60px 120px);color:#fff;padding:22px 0 0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+.brand{display:flex;align-items:center;gap:12px}
+.ball{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.ball svg{width:30px;height:30px}
+h1{margin:0;font:800 44px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em;text-transform:uppercase}
+h1 span{color:#B7F5C9}
+.tag{margin:8px 0 4px;color:#D8F3E0;font-weight:500}
+.updated{font-size:13px;color:#A9DDBA;margin:0 0 14px}
+.daybar{position:sticky;top:0;z-index:5;background:#0A5E33;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.days{display:flex;gap:8px;overflow-x:auto;padding:10px 0}
+.days button{flex:none;font:700 15px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+.days button[aria-pressed="true"]{background:#fff;color:var(--pitch);border-color:#fff}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+main{padding:20px 0 56px}
+h2{font:800 28px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:30px 0 4px}
+.sub{color:var(--muted);margin:0 0 12px;font-size:14.5px}
+
+/* hero */
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#FFFFFF 0%,#FFFFFF 55%,#FFF6DA 100%);border:2px solid var(--gold);border-radius:18px;padding:18px 20px;box-shadow:0 10px 30px rgba(15,31,21,.10)}
+.hero .badge{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:#3A2A00;font:800 13px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:999px;padding:5px 12px}
+.hero .grid{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-top:10px}
+.hero .match{font:800 34px/1.05 "Barlow Condensed",sans-serif}
+.hero .meta{color:var(--muted);margin-top:4px;font-weight:500}
+.hero .big{font:800 84px/.9 "Barlow Condensed",sans-serif;color:var(--strong);text-align:right}
+.hero .big small{display:block;font:700 13px Barlow,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+.hero .halves{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.hp{font-weight:700;border-radius:10px;padding:6px 12px;font-size:15px}
+.hp.a{background:#FFF0D6;color:#9A5A00}.hp.b{background:#E2ECFF;color:#1E4FB0}
+@media (max-width:560px){.hero .grid{grid-template-columns:1fr}.hero .match{font-size:28px}.hero .big{font-size:64px;text-align:left}}
+.hero{margin-top:6px}
+
+/* ranked lists */
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:6px 16px;box-shadow:0 4px 16px rgba(15,31,21,.05)}
 ol{list-style:none;margin:0;padding:0}
-ol li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+ol li{display:grid;grid-template-columns:34px 1fr auto auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--rule)}
 ol li:first-child{border-top:0}
-.rank{font:700 16px "Barlow Condensed",sans-serif;color:var(--muted)}
-.m{line-height:1.25}
-.m small{display:block;color:var(--muted);font-size:12.5px}
-.top15 .pct{font:700 24px/1 "Barlow Condensed",sans-serif;min-width:48px;text-align:right}
-.filter{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-select{font:500 15px Barlow,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.grid{display:grid;gap:10px}
-@media (min-width:760px){.grid{grid-template-columns:1fr 1fr}}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.cardtop{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-weight:600}
-.cardtop span{color:var(--muted);font-weight:400;font-size:14px;white-space:nowrap}
-.pitch{position:relative;display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border:2px solid var(--line);border-radius:6px;background:var(--pitch);overflow:hidden}
-.pitch::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--line);transform:translateX(-1px)}
-.half{padding:6px 10px 8px}
-.half+.half{padding-left:12px}
-.half .pct{font:700 34px/1 "Barlow Condensed","Arial Narrow",sans-serif}
-.lbl{font-size:13px;color:var(--muted);margin-bottom:4px}
-.bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:4px}
-.half.a .bar i{background:var(--h1)}.half.b .bar i{background:var(--h2)}
+.rank{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:800 15px "Barlow Condensed",sans-serif;background:var(--lowbg);color:var(--muted)}
+li:nth-child(1) .rank{background:var(--gold);color:#3A2A00}
+li:nth-child(2) .rank{background:var(--silver);color:#1F2A33}
+li:nth-child(3) .rank{background:var(--bronze);color:#3B1F08}
+.m{font-weight:700;line-height:1.2}
+.m small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:2px}
+.halves{font-size:13px;white-space:nowrap;text-align:right;line-height:1.35;font-weight:700}
+.x1{color:#B86E00}.x2{color:#2457C2}
+.pill{font:800 24px/1 "Barlow Condensed",sans-serif;border-radius:10px;padding:7px 10px;min-width:66px;text-align:center}
+.s3{background:var(--strongbg);color:#0B7A3D}.s2{background:var(--midbg);color:#A35F00}.s1{background:var(--lowbg);color:#5C6860}
+.twocol{display:grid;gap:14px}
+@media (min-width:820px){.twocol{grid-template-columns:1fr 1fr}}
+.panel h3{font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase;margin:10px 0 2px}
+.panel.a h3{color:#B86E00}.panel.b h3{color:#2457C2}
+.panel.a ol li,.panel.b ol li{grid-template-columns:34px 1fr auto}
+
+/* filters */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chips button{font:700 14px Barlow,sans-serif;color:var(--ink);background:#fff;border:1.5px solid var(--rule);border-radius:999px;padding:7px 14px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--pitch);border-color:var(--pitch);color:#fff}
+.chips.sm button{padding:5px 12px;font-size:13.5px}
+
+/* cards */
+.cards{display:grid;gap:12px;margin-top:10px}
+@media (min-width:820px){.cards{grid-template-columns:1fr 1fr}}
+.card{position:relative;background:#fff;border:1px solid var(--rule);border-radius:14px;padding:14px 16px 12px 20px;box-shadow:0 3px 12px rgba(15,31,21,.05);overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--low)}
+.card.c3::before{background:var(--strong)}.card.c2::before{background:var(--mid)}
+.ctop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.teams{font:800 21px/1.1 "Barlow Condensed",sans-serif}
+.lg{display:block;font:500 13px Barlow,sans-serif;color:var(--muted);margin-top:3px}
+.ko{text-align:right;font-weight:700;white-space:nowrap}
+.ko small{display:block;font-weight:500;color:var(--muted);font-size:12.5px}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.bl{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600}
+.bl b{font:800 22px/1 "Barlow Condensed",sans-serif}
+.bl.a b{color:#B86E00}.bl.b b{color:#2457C2}
+.track{height:9px;background:var(--lowbg);border-radius:6px;overflow:hidden;margin-top:5px}
+.track i{display:block;height:100%;border-radius:6px}
+.track.a i{background:linear-gradient(90deg,#FFC24D,var(--h1))}.track.b i{background:linear-gradient(90deg,#76A3FF,var(--h2))}
+.both{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule);font-weight:700}
 details{margin-top:8px;font-size:13.5px;color:var(--muted)}
-summary{cursor:pointer;font-weight:600;color:var(--ink)}
+summary{cursor:pointer;font-weight:700;color:var(--ink)}
 details p{margin:6px 0 0}
-.empty{color:var(--muted);font-size:14px}
-.both{background:var(--surface);border:2px solid var(--ink);border-radius:14px;padding:14px 16px;margin-bottom:6px}
-.both h2{margin:0 0 4px}
-.both.eng{margin-top:14px;border-color:var(--line)}
-#countries,#leagues{flex-wrap:wrap}
-.chips.sm button{padding:6px 12px;font-size:13.5px}
-.both .sub{color:var(--muted);font-size:14px;margin:0 0 8px}
-.both ol li{grid-template-columns:26px 1fr auto auto}
-.halves{font-size:13px;color:var(--muted);white-space:nowrap;text-align:right;line-height:1.3}
-.halves b{font-weight:600}.halves .x1{color:var(--h1)}.halves .x2{color:var(--h2)}
-.bpct{font:700 30px/1 "Barlow Condensed",sans-serif;min-width:58px;text-align:right}
-.cardboth{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;font-size:14px;color:var(--muted)}
-.cardboth b{font:700 24px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
-.lgl{display:block;color:var(--muted);font-weight:400;font-size:12.5px}
-.how{margin-top:36px;border-top:1px solid var(--line);padding-top:8px}
-.how p{max-width:66ch}
+.empty{color:var(--muted);padding:12px 0}
+.note{background:#FFF2DC;color:#5B3B00;border-radius:12px;padding:12px 14px;margin:14px 0}
+.how{margin-top:40px;border-top:1px solid var(--rule);padding-top:4px;color:#34443A}
+.how p{max-width:68ch}
 .small{font-size:13px;color:var(--muted)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0 0}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
 </style>
 </head>
 <body>
-<main>
-<h1>Half Goals</h1>
-<p class="lede">The chance of at least one goal in the first half and in the second half, for upcoming matches across Europe.</p>
+<header>
+<div class="wrap">
+<div class="brand"><div class="ball" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#0F1F15" stroke-width="2"/><polygon points="16,9 22,13.5 19.8,20.5 12.2,20.5 10,13.5" fill="#0F1F15"/><path d="M16 9V2.5M22 13.5l6-2M19.8 20.5l4 5.5M12.2 20.5l-4 5.5M10 13.5l-6-2" stroke="#0F1F15" stroke-width="1.6"/></svg></div>
+<h1>Half <span>Goals</span></h1></div>
+<p class="tag">The best bets for a goal in each half, across 22 European leagues.</p>
 <p class="updated" id="updated"></p>
+</div>
+<div class="daybar"><div class="wrap"><div class="days" id="days" role="group" aria-label="Choose a day"></div></div></div>
+</header>
+
+<main class="wrap">
 <div id="note"></div>
-<div class="chips" id="days" role="group" aria-label="Choose a day"></div>
 
-<section class="both">
+<section class="hero" id="hero" hidden></section>
+
 <h2 id="bothtitle">Top 15: goal in each half</h2>
-<p class="sub">Chance of at least one goal in the first half <em>and</em> at least one in the second half.</p>
-<ol id="topboth"></ol>
-</section>
+<p class="sub">Chance of at least one goal in the first half <b>and</b> at least one in the second.</p>
+<div class="key"><span><i style="background:var(--strong)"></i>70% and over</span><span><i style="background:var(--mid)"></i>55–69%</span><span><i style="background:var(--low)"></i>Under 55%</span></div>
+<div class="panel" style="margin-top:10px"><ol id="topboth"></ol></div>
 
-<section class="both eng">
-<h2 id="engtitle">Top 12 English games: goal in each half</h2>
+<h2 id="engtitle">Top 12 English games</h2>
 <p class="sub">Premier League, Championship, League One, League Two and National League.</p>
-<ol id="topeng"></ol>
-</section>
+<div class="panel"><ol id="topeng"></ol></div>
 
-<h2 id="toptitle">Top 15</h2>
-<div class="tops">
-<section class="top15 a"><h3>Most likely first-half goal</h3><ol id="top1"></ol></section>
-<section class="top15 b"><h3>Most likely second-half goal</h3><ol id="top2"></ol></section>
+<h2 id="toptitle">Each half on its own</h2>
+<div class="twocol">
+<section class="panel a"><h3>First-half goal</h3><ol id="top1"></ol></section>
+<section class="panel b"><h3>Second-half goal</h3><ol id="top2"></ol></section>
 </div>
 
-<h2>All matches, most likely first</h2>
+<h2>All matches</h2>
+<p class="sub">Most likely first. Pick a country, then a league.</p>
 <div class="chips" id="countries" role="group" aria-label="Choose a country"></div>
 <div class="chips sm" id="leagues" role="group" aria-label="Choose a league"></div>
 <div id="list"></div>
@@ -106,10 +149,11 @@ details p{margin:6px 0 0}
 <section class="how">
 <h2>How the percentages work</h2>
 <p>For each team we use how many goals they score and concede per game in each half this season. We combine the home team’s attack with the away team’s defence (and the reverse), compare that with the league average for that half, and add the two to get the expected goals in the half.</p>
-<p>The chance of at least one goal is then 1 − e<sup>−expected goals</sup>. Teams with few games played are pulled towards the league average so early-season numbers don’t swing wildly.</p>
+<p>The chance of at least one goal is 1 − e<sup>−expected goals</sup>. Goal in each half is the first-half chance multiplied by the second-half chance. Teams with few games played are pulled towards the league average so early-season numbers don’t swing wildly.</p>
 <p class="small">Data: football-data.co.uk. These are statistical estimates, not guarantees, and not betting advice. If you gamble, do it responsibly and stay within your limits.</p>
 </section>
 </main>
+
 <script src="data.js"></script>
 <script>
 var D=window.HALFGOALS,day=null,lgSel="all",ctySel="all",ALL=[];
@@ -117,15 +161,21 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;
 function dkey(ko){return ko.slice(0,10)}
 function dlabel(k){var d=new Date(k+"T12:00");return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}
 function lname(l){return l.country+" · "+l.name}
+function both(f){return Math.round((1-Math.exp(-f.xg[0]))*(1-Math.exp(-f.xg[1]))*100)}
+function tier(p){return p>=70?3:p>=55?2:1}
+function countdown(ko){
+var ms=new Date(ko)-new Date();if(ms<=0)return "Kicked off";
+var h=Math.floor(ms/36e5),d=Math.floor(h/24);
+if(d>=1)return "in "+d+(d==1?" day":" days");
+var m=Math.floor(ms%36e5/6e4);return "in "+(h?h+"h ":"")+m+"m"}
 function build(){
-D.leagues.forEach(function(l){l.fixtures.forEach(function(f){f.lg=l;ALL.push(f)})});
+D.leagues.forEach(function(l){l.fixtures.forEach(function(f){f.lg=l;f.b=both(f);ALL.push(f)})});
 ALL.sort(function(a,b){return a.kickoff<b.kickoff?-1:1});
 var days=[];ALL.forEach(function(f){var k=dkey(f.kickoff);if(days.indexOf(k)<0)days.push(k)});
 day=days[0]||null;
 var el=document.getElementById("days");
 function draw(){el.innerHTML="";days.forEach(function(k){var b=document.createElement("button");b.textContent=dlabel(k);b.setAttribute("aria-pressed",String(k===day));b.onclick=function(){day=k;draw();render()};el.appendChild(b)})}
-draw();
-drawFilters()}
+draw();drawFilters()}
 function chipRow(id,items,cur,pick){
 var el=document.getElementById(id);el.innerHTML="";
 items.forEach(function(it){var b=document.createElement("button");b.textContent=it.label;b.setAttribute("aria-pressed",String(it.id===cur));b.onclick=function(){pick(it.id)};el.appendChild(b)})}
@@ -137,34 +187,44 @@ if(ctySel==="all"){lgEl.innerHTML="";lgEl.hidden=true;return}
 lgEl.hidden=false;
 var lgs=D.leagues.filter(function(l){return l.country===ctySel});
 chipRow("leagues",[{id:"all",label:"All "+ctySel}].concat(lgs.map(function(l){return{id:l.id,label:l.name}})),lgSel,function(id){lgSel=id;drawFilters();render()})}
-function both(f){return Math.round((1-Math.exp(-f.xg[0]))*(1-Math.exp(-f.xg[1]))*100)}
+function rowBoth(f,i){
+return '<li><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="halves"><span class="x1">1st '+f.p[0]+'%</span><br><span class="x2">2nd '+f.p[1]+'%</span></span><span class="pill s'+tier(f.b)+'">'+f.b+'%</span></li>'}
 function topBoth(fx,id,n){
-var s=fx.slice().sort(function(a,b){return both(b)-both(a)}).slice(0,n),html="";
-s.forEach(function(f,i){html+='<li><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="halves"><b class="x1">1st '+f.p[0]+'%</b><br><b class="x2">2nd '+f.p[1]+'%</b></span><span class="bpct">'+both(f)+'%</span></li>'});
-document.getElementById(id).innerHTML=html||'<li class="empty">No matches on this day.</li>'}
+var s=fx.slice().sort(function(a,b){return b.b-a.b}).slice(0,n);
+document.getElementById(id).innerHTML=s.map(rowBoth).join("")||'<li class="empty">No matches on this day.</li>'}
 function topList(id,fx,h){
 var s=fx.slice().sort(function(a,b){return b.p[h]-a.p[h]||b.xg[h]-a.xg[h]}).slice(0,15),html="";
-s.forEach(function(f,i){html+='<li><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="pct">'+f.p[h]+'%</span></li>'});
+s.forEach(function(f,i){html+='<li><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="pill s'+tier(f.p[h])+'">'+f.p[h]+'%</span></li>'});
 document.getElementById(id).innerHTML=html||'<li class="empty">No matches on this day.</li>'}
+function hero(fx){
+var el=document.getElementById("hero");
+if(!fx.length){el.hidden=true;return}
+var f=fx.slice().sort(function(a,b){return b.b-a.b})[0];el.hidden=false;
+el.innerHTML='<span class="badge">★ Pick of the day</span><div class="grid"><div><div class="match">'+esc(f.home)+' v '+esc(f.away)+'</div><div class="meta">'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · '+esc(countdown(f.kickoff))+'</div><div class="halves"><span class="hp a">1st half '+f.p[0]+'%</span><span class="hp b">2nd half '+f.p[1]+'%</span></div></div><div class="big">'+f.b+'%<small>Goal in each half</small></div></div>'}
 function card(f){
-return '<div class="card"><div class="cardtop"><div>'+esc(f.home)+' v '+esc(f.away)+'<span class="lgl">'+esc(lname(f.lg))+'</span></div><span>'+esc(f.kickoff.slice(11,16))+'</span></div>'+
-'<div class="pitch"><div class="half a"><div class="lbl">1st half</div><div class="pct">'+f.p[0]+'%</div><div class="bar"><i style="width:'+f.p[0]+'%"></i></div></div>'+
-'<div class="half b"><div class="lbl">2nd half</div><div class="pct">'+f.p[1]+'%</div><div class="bar"><i style="width:'+f.p[1]+'%"></i></div></div></div>'+
-'<div class="cardboth">Goal in each half <b>'+both(f)+'%</b></div>'+
-'<details><summary>How this was worked out</summary><p>Expected goals: '+f.xg[0].toFixed(2)+' in the first half and '+f.xg[1].toFixed(2)+' in the second. Based on '+f.games[0]+' games for '+esc(f.home)+' and '+f.games[1]+' for '+esc(f.away)+' this season. League average: '+f.lg.avg[0].toFixed(2)+' first-half and '+f.lg.avg[1].toFixed(2)+' second-half goals per match.</p><p>Goal in each half = first-half chance × second-half chance.</p></details></div>'}
+var t=tier(f.b);
+return '<div class="card c'+t+'"><div class="ctop"><div class="teams">'+esc(f.home)+' v '+esc(f.away)+'<span class="lg">'+esc(lname(f.lg))+'</span></div><div class="ko">'+esc(f.kickoff.slice(11,16))+'<small>'+esc(countdown(f.kickoff))+'</small></div></div>'+
+'<div class="bars"><div><div class="bl a">1st half <b>'+f.p[0]+'%</b></div><div class="track a"><i style="width:'+f.p[0]+'%"></i></div></div>'+
+'<div><div class="bl b">2nd half <b>'+f.p[1]+'%</b></div><div class="track b"><i style="width:'+f.p[1]+'%"></i></div></div></div>'+
+'<div class="both"><span>Goal in each half</span><span class="pill s'+t+'">'+f.b+'%</span></div>'+
+'<details><summary>How this was worked out</summary><p>Expected goals: '+f.xg[0].toFixed(2)+' in the first half and '+f.xg[1].toFixed(2)+' in the second. Based on '+f.games[0]+' games for '+esc(f.home)+' and '+f.games[1]+' for '+esc(f.away)+' this season. League average: '+f.lg.avg[0].toFixed(2)+' first-half and '+f.lg.avg[1].toFixed(2)+' second-half goals per match.</p></details></div>'}
 function render(){
 var fx=ALL.filter(function(f){return dkey(f.kickoff)===day});
-var dl=day?dlabel(day):"today";document.getElementById("bothtitle").textContent="Top 15 for "+dl+": goal in each half";document.getElementById("toptitle").textContent="Top 15 for "+dl+", each half separately";topBoth(fx,"topboth",15);document.getElementById("engtitle").textContent="Top 12 English games for "+dl+": goal in each half";topBoth(fx.filter(function(f){return f.lg.country==="England"}),"topeng",12);
+var dl=day?dlabel(day):"today";
+hero(fx);
+document.getElementById("bothtitle").textContent="Top 15 for "+dl+": goal in each half";
+document.getElementById("engtitle").textContent="Top 12 English games for "+dl;
+topBoth(fx,"topboth",15);
+topBoth(fx.filter(function(f){return f.lg.country==="England"}),"topeng",12);
 topList("top1",fx,0);topList("top2",fx,1);
-var mine=fx.filter(function(f){return (ctySel==="all"||f.lg.country===ctySel)&&(lgSel==="all"||f.lg.id===lgSel)}).sort(function(a,b){return both(b)-both(a)});
-var html=mine.length?'<div class="grid">'+mine.map(card).join("")+'</div>':"";
-document.getElementById("list").innerHTML=html||'<p class="empty">No matches for this league on this day. Try another day or another league.</p>'}
+var mine=fx.filter(function(f){return (ctySel==="all"||f.lg.country===ctySel)&&(lgSel==="all"||f.lg.id===lgSel)}).sort(function(a,b){return b.b-a.b});
+document.getElementById("list").innerHTML=mine.length?'<div class="cards">'+mine.map(card).join("")+'</div>':'<p class="empty">No matches for this league on this day. Try another day or another league.</p>'}
 if(!D){
-document.getElementById("note").innerHTML='<div class="note"><strong>No data yet.</strong> Double-click run.bat in this folder to download the latest fixtures.</div>';
+document.getElementById("note").innerHTML='<div class="note"><strong>No data yet.</strong> The fixtures appear after the next update.</div>';
 }else{
 document.getElementById("updated").textContent="Updated "+D.updated;
 build();
-if(!ALL.length)document.getElementById("note").innerHTML='<div class="note">No upcoming fixtures found. New fixtures usually appear on Tuesdays and Fridays. Run run.bat again then.</div>';
+if(!ALL.length)document.getElementById("note").innerHTML='<div class="note">No upcoming fixtures right now. New fixtures usually appear on Tuesdays and Fridays.</div>';
 render();
 }
 </script>
