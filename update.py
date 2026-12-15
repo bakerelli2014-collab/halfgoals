@@ -51,6 +51,16 @@ LEAGUES = [
     ("T1", "Super Lig", "Turkey"),
     ("G1", "Super League", "Greece"),
 ]
+# Extra leagues: football-data.co.uk only has full-time scores for these, so they are
+# used for both teams to score and the over-goals markets, not the half-goal ones.
+EXTRA = [
+    ("AUT", "Bundesliga", "Austria"), ("DNK", "Superliga", "Denmark"), ("NOR", "Eliteserien", "Norway"),
+    ("SWE", "Allsvenskan", "Sweden"), ("POL", "Ekstraklasa", "Poland"), ("SWZ", "Super League", "Switzerland"),
+    ("IRL", "Premier Division", "Ireland"), ("FIN", "Veikkausliiga", "Finland"), ("ROU", "Liga 1", "Romania"),
+    ("RUS", "Premier League", "Russia"), ("USA", "MLS", "USA"), ("BRA", "Serie A", "Brazil"),
+    ("ARG", "Liga Profesional", "Argentina"), ("MEX", "Liga MX", "Mexico"), ("JPN", "J1 League", "Japan"),
+    ("CHN", "Super League", "China"),
+]
 K = 10  # smoothing: teams are pulled towards the league average until they have played plenty of games
 
 
@@ -252,6 +262,103 @@ def per_game(s, team):
     return [g] + [round(t[i] / g, 2) if g else None for i in range(1, 5)]
 
 
+def soft_download(url):
+    """Like download(), but returns None instead of stopping the whole update."""
+    try:
+        return download(url)
+    except SystemExit:
+        print("  (couldn't download %s, skipping)" % url)
+        return None
+
+
+def any_rows(text):
+    if not text:
+        return []
+    out = []
+    for r in csv.DictReader(io.StringIO(text)):
+        r = {(k or "").strip().lstrip("\ufeff"): (v or "").strip() for k, v in r.items()}
+        if (r.get("Home") or r.get("HomeTeam")) and (r.get("Away") or r.get("AwayTeam")):
+            out.append(r)
+    return out
+
+
+def pick(r, *names):
+    for n in names:
+        if r.get(n):
+            return r[n]
+    return ""
+
+
+def extra_leagues(today, until):
+    out = []
+    print("Downloading extra-league fixtures...")
+    fx_rows = any_rows(soft_download(BASE + "/new_league_fixtures.csv"))
+    for code, name, country in EXTRA:
+        try:
+            rs = any_rows(soft_download("%s/new/%s.csv" % (BASE, code)))
+            played, future = [], []
+            for r in rs:
+                when = parse_when(r.get("Date"), r.get("Time"))
+                if not when:
+                    continue
+                hg, ag = num(pick(r, "HG", "FTHG")), num(pick(r, "AG", "FTAG"))
+                row = (when, pick(r, "Home", "HomeTeam"), pick(r, "Away", "AwayTeam"), hg, ag, r)
+                (played if hg is not None and ag is not None else future).append(row)
+            if not played:
+                print("%s %s: no results" % (country, name))
+                continue
+            # use the latest season; if it has barely started, add the one before
+            seasons = {}
+            for row in played:
+                seasons.setdefault(row[5].get("Season", ""), []).append(row)
+            order = sorted(seasons, key=lambda k: max(x[0] for x in seasons[k]), reverse=True)
+            use = list(seasons[order[0]])
+            if len(use) < 40 and len(order) > 1:
+                use += seasons[order[1]]
+            st, goals = {}, 0
+            for when, h, a, hg, ag, _ in use:
+                for t, f_, c_ in ((h, hg, ag), (a, ag, hg)):
+                    x = st.setdefault(t, [0, 0, 0])
+                    x[0] += 1; x[1] += f_; x[2] += c_
+                goals += hg + ag
+            n = len(use)
+            avg = max(goals / (2 * n), 0.2)
+
+            def rate(team, col):
+                t = st.get(team, [0, 0, 0])
+                g = t[0]
+                per = t[col] / g if g else avg
+                return (g * per + K * avg) / (g + K)
+
+            fixtures = {}
+            for r in fx_rows:
+                if pick(r, "Country").lower() != country.lower():
+                    continue
+                when = parse_when(r.get("Date"), r.get("Time"))
+                if when:
+                    fixtures[(when.strftime("%Y-%m-%d"), pick(r, "Home", "HomeTeam"))] = (when, pick(r, "Home", "HomeTeam"), pick(r, "Away", "AwayTeam"), r)
+            for when, h, a, _, _, r in future:
+                fixtures.setdefault((when.strftime("%Y-%m-%d"), h), (when, h, a, r))
+            lg = {"id": "X" + code, "name": name, "country": country, "played": n, "ftonly": True,
+                  "avg": [round(avg * 2, 2)], "fixtures": []}
+            for when, h, a, r in sorted(fixtures.values(), key=lambda x: x[0]):
+                ko = when.strftime("%Y-%m-%dT%H:%M")
+                if ko[:10] < today or when.timestamp() > until:
+                    continue
+                th = rate(h, 1) * rate(a, 2) / avg
+                ta = rate(a, 1) * rate(h, 2) / avg
+                pg = lambda t: [st.get(t, [0])[0]] + ([round(st[t][1] / st[t][0], 2), round(st[t][2] / st[t][0], 2)] if st.get(t) else [None, None])
+                lg["fixtures"].append({"kickoff": ko, "home": h, "away": a,
+                                       "tg": [round(th, 3), round(ta, 3)], "st": [pg(h), pg(a)],
+                                       "games": [st.get(h, [0])[0], st.get(a, [0])[0]],
+                                       "o25": over25_odds(r) or None})
+            out.append(lg)
+            print("%s %s: %d results used, %d upcoming fixtures" % (country, name, n, len(lg["fixtures"])))
+        except Exception as e:  # never let one extra league break the site
+            print("%s %s: skipped (%s)" % (country, name, e))
+    return out
+
+
 def main():
     season, days = load_settings()
     code_season = "%02d%02d" % (season % 100, (season + 1) % 100)  # 2026 -> 2627
@@ -310,6 +417,10 @@ def main():
         print("%s %s: %d results used, %d upcoming fixtures" % (country, name, played, len(lg["fixtures"])))
     con.commit()
     con.close()
+    try:
+        site["leagues"] += extra_leagues(today, until)
+    except Exception as e:
+        print("Extra leagues skipped (%s)" % e)
 
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         f.write("window.HALFGOALS = " + json.dumps(site, ensure_ascii=False) + ";\n")
