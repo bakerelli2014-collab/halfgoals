@@ -168,6 +168,10 @@ def db():
             match_id TEXT PRIMARY KEY REFERENCES matches(id),
             xg_1h REAL, xg_2h REAL, p_1h INTEGER, p_2h INTEGER,
             calculated TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS picks (      -- every market's chance, saved before kick-off
+            match_id TEXT PRIMARY KEY, league TEXT, kickoff TEXT, home TEXT, away TEXT,
+            p_each INTEGER, btts INTEGER, o15 INTEGER, o25 INTEGER, o35 INTEGER,
+            ht_home INTEGER, ht_away INTEGER, ft_home INTEGER, ft_away INTEGER);
         """
     )
     return con
@@ -262,6 +266,100 @@ def per_game(s, team):
     return [g] + [round(t[i] / g, 2) if g else None for i in range(1, 5)]
 
 
+def pois_cdf(lam, k):
+    p = c = math.exp(-lam)
+    for i in range(1, k + 1):
+        p *= lam / i
+        c += p
+    return c
+
+
+def market_chances(xg, tg):
+    """Same sums as the web page, so the saved picks match what the site showed."""
+    h, a = tg
+    t = h + a
+    out = {"btts": round((1 - math.exp(-h)) * (1 - math.exp(-a)) * 100),
+           "o15": round((1 - pois_cdf(t, 1)) * 100), "o25": round((1 - pois_cdf(t, 2)) * 100),
+           "o35": round((1 - pois_cdf(t, 3)) * 100), "each": None}
+    if xg:
+        out["each"] = round((1 - math.exp(-xg[0])) * (1 - math.exp(-xg[1])) * 100)
+    return out
+
+
+def save_pick(con, mid, league, ko, h, a, ch, now):
+    """Keep the last prediction made before kick-off."""
+    if datetime.strptime(ko, "%Y-%m-%dT%H:%M") <= now:
+        return
+    con.execute("""INSERT INTO picks (match_id, league, kickoff, home, away, p_each, btts, o15, o25, o35)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(match_id) DO UPDATE SET kickoff=excluded.kickoff, p_each=excluded.p_each,
+                   btts=excluded.btts, o15=excluded.o15, o25=excluded.o25, o35=excluded.o35""",
+                (mid, league, ko, h, a, ch["each"], ch["btts"], ch["o15"], ch["o25"], ch["o35"]))
+
+
+MARKETS = [("each", "Goal each half"), ("btts", "Both teams score"), ("o15", "Over 1.5"),
+           ("o25", "Over 2.5"), ("o35", "Over 3.5")]
+
+
+def landed(key, r):
+    hh, ha, fh, fa = r["ht_home"], r["ht_away"], r["ft_home"], r["ft_away"]
+    if fh is None:
+        return None
+    if key == "each":
+        if hh is None:
+            return None
+        return (hh + ha) > 0 and (fh + fa - hh - ha) > 0
+    if key == "btts":
+        return fh > 0 and fa > 0
+    return (fh + fa) >= {"o15": 2, "o25": 3, "o35": 4}[key]
+
+
+def history(con, today, days=7):
+    """How each day's lists did, for the last few days that have results."""
+    con.row_factory = sqlite3.Row
+    rows = [dict(r) for r in con.execute("SELECT * FROM picks WHERE kickoff < ? ORDER BY kickoff", (today,))]
+    con.row_factory = None
+    by_day = {}
+    for r in rows:
+        by_day.setdefault(r["kickoff"][:10], []).append(r)
+    out = []
+    for d in sorted(by_day, reverse=True):
+        fx = by_day[d]
+        if not any(r["ft_home"] is not None for r in fx):
+            continue
+
+        def leg(r, key):
+            sc = None if r["ft_home"] is None else "%s-%s" % (r["ft_home"], r["ft_away"])
+            if key == "each" and r["ht_home"] is not None:
+                sc += " (HT %s-%s)" % (r["ht_home"], r["ht_away"])
+            return {"home": r["home"], "away": r["away"], "league": r["league"], "kickoff": r["kickoff"][11:16],
+                    "m": key, "p": r["p_each"] if key == "each" else r[key], "won": landed(key, r), "score": sc}
+
+        lists = []
+        each = sorted([r for r in fx if r["p_each"] is not None], key=lambda r: -r["p_each"])[:12]
+        lists.append({"id": "each", "name": "Goal in each half top %d" % len(each), "legs": [leg(r, "each") for r in each]})
+        best = []
+        for r in fx:
+            c = [(r["p_each"] if k == "each" else r[k], k) for k, _ in MARKETS if (r["p_each"] if k == "each" else r[k]) is not None]
+            if c:
+                best.append((max(c), r))
+        best.sort(key=lambda x: -x[0][0])
+        acca = [leg(r, c[1]) for c, r in best[:8]]
+        if any(r["o15"] is not None for r in fx):  # days before the other markets existed have no acca
+            lists.append({"id": "acca", "name": "%d-fold acca" % len(acca), "acca": True, "legs": acca})
+        o15 = sorted([r for r in fx if r["o15"] is not None and r["o15"] <= 80], key=lambda r: -r["o15"])[:15]
+        lists.append({"id": "o15acca", "name": "Over 1.5 %d-fold (bonus-friendly)" % len(o15), "acca": True,
+                      "legs": [leg(r, "o15") for r in o15]})
+        for k, name in MARKETS[1:]:
+            top = sorted([r for r in fx if r[k] is not None], key=lambda r: -r[k])[:10]
+            lists.append({"id": k, "name": "%s top %d" % (name, len(top)), "legs": [leg(r, k) for r in top]})
+        lists = [l for l in lists if len(l["legs"]) >= (2 if l.get("acca") else 1)]
+        out.append({"day": d, "lists": lists})
+        if len(out) >= days:
+            break
+    return out
+
+
 def soft_download(url):
     """Like download(), but returns None instead of stopping the whole update."""
     try:
@@ -289,7 +387,7 @@ def pick(r, *names):
     return ""
 
 
-def extra_leagues(today, until):
+def extra_leagues(today, until, con=None, now=None):
     out = []
     print("Downloading extra-league fixtures...")
     fx_rows = any_rows(soft_download(BASE + "/new_league_fixtures.csv"))
@@ -307,6 +405,10 @@ def extra_leagues(today, until):
             if not played:
                 print("%s %s: no results" % (country, name))
                 continue
+            if con is not None:  # fill in results for picks we saved earlier
+                for when, h, a, hg, ag, _ in played:
+                    con.execute("UPDATE picks SET ft_home=?, ft_away=? WHERE match_id=?",
+                                (hg, ag, "X%s|%s|%s" % (code, when.strftime("%Y-%m-%d"), h)))
             # use the latest season; if it has barely started, add the one before
             seasons = {}
             for row in played:
@@ -348,6 +450,9 @@ def extra_leagues(today, until):
                 th = rate(h, 1) * rate(a, 2) / avg
                 ta = rate(a, 1) * rate(h, 2) / avg
                 pg = lambda t: [st.get(t, [0])[0]] + ([round(st[t][1] / st[t][0], 2), round(st[t][2] / st[t][0], 2)] if st.get(t) else [None, None])
+                if con is not None:
+                    save_pick(con, "X%s|%s|%s" % (code, ko[:10], h), country + " · " + name, ko, h, a,
+                              market_chances(None, [round(th, 3), round(ta, 3)]), now)
                 lg["fixtures"].append({"kickoff": ko, "home": h, "away": a,
                                        "tg": [round(th, 3), round(ta, 3)], "st": [pg(h), pg(a)],
                                        "games": [st.get(h, [0])[0], st.get(a, [0])[0]],
@@ -407,6 +512,8 @@ def main():
             p = [round((1 - math.exp(-x)) * 100) for x in e]
             con.execute("INSERT OR REPLACE INTO predictions VALUES (?,?,?,?,?,?)",
                         (mid, e[0], e[1], p[0], p[1], now.isoformat()))
+            save_pick(con, mid, country + " · " + name, ko, h, a,
+                      market_chances([round(e[0], 2), round(e[1], 2)], [round(tg[0], 3), round(tg[1], 3)]), now)
             lg["fixtures"].append({"kickoff": ko, "home": h, "away": a,
                                    "xg": [round(e[0], 2), round(e[1], 2)], "p": p,
                                    "tg": [round(tg[0], 3), round(tg[1], 3)],
@@ -415,12 +522,32 @@ def main():
                                    "games": [s.get(h, [0])[0], s.get(a, [0])[0]]})
         site["leagues"].append(lg)
         print("%s %s: %d results used, %d upcoming fixtures" % (country, name, played, len(lg["fixtures"])))
+    # older games predicted before this feature: we still know their goal-in-each-half chance
+    con.execute("""INSERT OR IGNORE INTO picks (match_id, league, kickoff, home, away, p_each)
+                   SELECT p.match_id, l.code, m.kickoff, m.home, m.away,
+                          CAST(ROUND(p.p_1h * p.p_2h / 100.0) AS INTEGER)
+                   FROM predictions p JOIN matches m ON m.id=p.match_id JOIN leagues l ON l.code=m.league
+                   WHERE m.kickoff >= ?""", (datetime.fromtimestamp(now.timestamp() - 10 * 86400).strftime("%Y-%m-%d"),))
+    # results for main-league picks come from the matches table
+    con.execute("""UPDATE picks SET ht_home=(SELECT ht_home FROM matches m WHERE m.id=picks.match_id),
+                   ht_away=(SELECT ht_away FROM matches m WHERE m.id=picks.match_id),
+                   ft_home=(SELECT ft_home FROM matches m WHERE m.id=picks.match_id),
+                   ft_away=(SELECT ft_away FROM matches m WHERE m.id=picks.match_id)
+                   WHERE match_id NOT LIKE 'X%'""")
+    names = {c: co + " · " + n for c, n, co in LEAGUES}
+    for c, label in names.items():
+        con.execute("UPDATE picks SET league=? WHERE league=?", (label, c))
     con.commit()
-    con.close()
     try:
-        site["leagues"] += extra_leagues(today, until)
+        site["leagues"] += extra_leagues(today, until, con, now)
+        con.commit()
     except Exception as e:
         print("Extra leagues skipped (%s)" % e)
+    try:
+        site["history"] = history(con, today)
+    except Exception as e:
+        print("Results history skipped (%s)" % e)
+    con.close()
 
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         f.write("window.HALFGOALS = " + json.dumps(site, ensure_ascii=False) + ";\n")
