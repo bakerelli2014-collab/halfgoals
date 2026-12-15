@@ -82,6 +82,13 @@ li:nth-child(3) .rank{background:var(--bronze);color:#3B1F08}
 .panel.a h3{color:#B86E00}.panel.b h3{color:#2457C2}
 .panel.a ol li,.panel.b ol li,.panel.mk ol li{grid-template-columns:34px 1fr auto}
 .panel.mk h3{color:var(--pitch)}
+.lh{color:var(--pitch)}
+.panel.byko ol li{grid-template-columns:52px 1fr auto}
+ol li.empty{display:block}
+.accasum:empty{display:none}
+.kot{font:800 20px/1 "Barlow Condensed",sans-serif;color:var(--ink);text-align:center;line-height:1.05}
+.kot small{display:block;font:600 11px Barlow,sans-serif;color:var(--muted);margin-top:2px}
+.rk{font:700 12px Barlow,sans-serif;color:var(--muted);margin-right:4px}
 .hl{display:grid;gap:10px}
 @media (min-width:820px){.hl{grid-template-columns:1fr 1fr}}
 .hl details{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:10px 14px;margin:0;color:var(--ink);font-size:15px;box-shadow:0 3px 12px rgba(15,31,21,.05)}
@@ -224,7 +231,10 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <h2 id="bothtitle">Top 12: goal in each half</h2>
 <p class="sub">Chance of at least one goal in the first half <b>and</b> at least one in the second. <b>Tap any game</b> to see why.</p>
 <div class="key"><span><i style="background:var(--strong)"></i>70% and over</span><span><i style="background:var(--mid)"></i>55–69%</span><span><i style="background:var(--low)"></i>Under 55%</span></div>
-<div class="panel" style="margin-top:10px"><ol id="topboth"></ol></div>
+<div class="twocol" style="margin-top:10px">
+<section class="panel"><h3 class="lh">By chance</h3><ol id="topboth"></ol></section>
+<section class="panel byko"><h3 class="lh">Same games by kick-off</h3><ol id="topbothko"></ol></section>
+</div>
 
 <h2 id="engtitle">Top 12 English games</h2>
 <p class="sub">Premier League, Championship, League One, League Two and National League.</p>
@@ -373,7 +383,9 @@ function rowBoth(f,i){
 return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="halves"><span class="x1">1st '+f.p[0]+'%</span><br><span class="x2">2nd '+f.p[1]+'%</span></span><span class="pill s'+tier(f.b)+'">'+f.b+'%</span></li>'}
 function topBoth(fx,id,n){
 var s=fx.slice().sort(function(a,b){return b.b-a.b}).slice(0,n);
-document.getElementById(id).innerHTML=s.map(rowBoth).join("")||'<li class="empty">No matches on this day.</li>'}
+document.getElementById(id).innerHTML=s.map(rowBoth).join("")||'<li class="empty">No matches on this day.</li>';
+if(id==="topboth"){var ko=s.map(function(f,i){return{f:f,r:i+1}}).sort(function(a,b){return a.f.kickoff<b.f.kickoff?-1:a.f.kickoff>b.f.kickoff?1:a.r-b.r});
+document.getElementById("topbothko").innerHTML=ko.map(function(x){var f=x.f;return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="kot">'+esc(f.kickoff.slice(11,16))+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small><span class="rk">#'+x.r+'</span>'+esc(lname(f.lg))+'</small></span><span class="pill s'+tier(f.b)+'">'+f.b+'%</span></li>'}).join("")||'<li class="empty">No matches on this day.</li>'}}
 function topList(id,fx,h){
 var s=fx.slice().sort(function(a,b){return b.p[h]-a.p[h]||b.xg[h]-a.xg[h]}).slice(0,15),html="";
 s.forEach(function(f,i){html+='<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="pill s'+tier(f.p[h])+'">'+f.p[h]+'%</span></li>'});
