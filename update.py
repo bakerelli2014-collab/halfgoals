@@ -3,7 +3,7 @@
 Downloads this season's results (with half-time scores) and the upcoming
 fixtures for the English leagues from football-data.co.uk (free, no key),
 stores them in halfgoals.db (SQLite), works out the chance of a goal in each
-half for each upcoming match, and writes data.js for index.html to show.
+half, both teams to score and over 1.5/2.5/3.5 goals for each upcoming match, and writes data.js for index.html to show.
 
 Run it by double-clicking run.bat (or: python update.py).
 Uses only Python's built-in modules, so nothing extra to install.
@@ -214,8 +214,42 @@ def expected(s, avg, home, away):
             return (g * per + K * a) / (g + K)
 
         sc, cc = (1, 2) if half == 0 else (3, 4)
-        out.append(rate(home, sc) * rate(away, cc) / a + rate(away, sc) * rate(home, cc) / a)
+        out.append((rate(home, sc) * rate(away, cc) / a, rate(away, sc) * rate(home, cc) / a))
+    halves = [h + w for h, w in out]
+    teams = [out[0][0] + out[1][0], out[0][1] + out[1][1]]  # full-match expected goals: home, away
+    return halves, teams
+
+
+OVER25_COLS = {  # football-data.co.uk column names for over 2.5 goals odds
+    "b365": ("B365>2.5",), "ps": ("P>2.5", "PC>2.5"), "max": ("Max>2.5", "BbMx>2.5"), "avg": ("Avg>2.5", "BbAv>2.5")}
+
+
+def over25_odds(r):
+    out = {}
+    for key, cols in OVER25_COLS.items():
+        for c in cols:
+            try:
+                v = float((r.get(c) or "").strip())
+            except ValueError:
+                continue
+            if v > 1:
+                out[key] = v
+                break
     return out
+
+
+def fixture_id(code, r):
+    when = parse_when(r.get("Date"), r.get("Time"))
+    if not when:
+        return None
+    return "%s|%s|%s" % (code, when.strftime("%Y-%m-%d"), r["HomeTeam"].strip())
+
+
+def per_game(s, team):
+    """Games played, then goals scored/conceded per game: 1st half scored, 1st conceded, 2nd scored, 2nd conceded."""
+    t = s.get(team, [0, 0, 0, 0, 0])
+    g = t[0]
+    return [g] + [round(t[i] / g, 2) if g else None for i in range(1, 5)]
 
 
 def main():
@@ -235,11 +269,16 @@ def main():
     fx = rows(download(BASE + "/fixtures.csv"))
     codes = {c for c, _, _ in LEAGUES}
     mine = []
+    odds = {}
     for r in fx:
         div = (r.get("Div") or r.get("﻿Div") or "").strip()
         if div in codes:
             mine.append(r)
             save_match(con, div, season, r, played=False)
+            o = over25_odds(r)
+            fid = fixture_id(div, r)
+            if o and fid:
+                odds[fid] = o
     print("  %d fixtures in your leagues" % len(mine))
     con.commit()
 
@@ -257,12 +296,15 @@ def main():
                    ORDER BY kickoff""", (code, season, today)).fetchall():
             if datetime.strptime(ko, "%Y-%m-%dT%H:%M").timestamp() > until:
                 continue
-            e = expected(s, avg, h, a)
+            e, tg = expected(s, avg, h, a)
             p = [round((1 - math.exp(-x)) * 100) for x in e]
             con.execute("INSERT OR REPLACE INTO predictions VALUES (?,?,?,?,?,?)",
                         (mid, e[0], e[1], p[0], p[1], now.isoformat()))
             lg["fixtures"].append({"kickoff": ko, "home": h, "away": a,
                                    "xg": [round(e[0], 2), round(e[1], 2)], "p": p,
+                                   "tg": [round(tg[0], 3), round(tg[1], 3)],
+                                   "st": [per_game(s, h), per_game(s, a)],
+                                   "o25": odds.get(mid),
                                    "games": [s.get(h, [0])[0], s.get(a, [0])[0]]})
         site["leagues"].append(lg)
         print("%s %s: %d results used, %d upcoming fixtures" % (country, name, played, len(lg["fixtures"])))
