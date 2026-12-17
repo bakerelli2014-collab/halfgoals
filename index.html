@@ -290,7 +290,7 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <div class="panel mk" id="mkpanel"><ol id="mklist"></ol></div>
 
 <h2 id="valtitle">Value picks: over 2.5 goals</h2>
-<p class="sub">Games where the bookies' price pays more than our chance says it should. <b>Edge</b> = how much better the price is than fair odds.</p>
+<p class="sub">Games priced at evens (2.00) or bigger where the bookies' price pays more than our chance says it should. <b>Edge</b> = how much better the price is than fair odds.</p>
 <div class="panel" id="valpanel"><ol id="value"></ol></div>
 <p class="small" style="margin-top:6px">Odds can be hours old, so check the price before you bet. A big edge can also mean our model has missed team news or injuries.</p>
 
@@ -327,16 +327,16 @@ var best=o.max||Math.max(o.b365||0,o.ps||0,o.dk||0),who=(!o.max&&!o.b365&&!o.ps)
 if(o.b365&&o.b365>=best){best=o.b365;who="Bet365"}else if(o.ps&&o.ps>=best){best=o.ps;who="Pinnacle"}
 return{odds:best,who:who}}
 function valueRows(fx){
-var rows=[];fx.forEach(function(f){var b=bestOver(f);if(!b)return;var p=f.mk.o25/100;var e=p*b.odds-1;f.val={odds:b.odds,who:b.who,fair:p>0?1/p:0,edge:e};if(e>0)rows.push(f)});
+var rows=[];fx.forEach(function(f){var b=bestOver(f);if(!b)return;var p=f.mk.o25/100;var e=p*b.odds-1;f.val={odds:b.odds,who:b.who,fair:p>0?1/p:0,edge:e};if(e>0&&b.odds>=2)rows.push(f)});
 rows.sort(function(a,b){return b.val.edge-a.val.edge});return rows}
 function mk5(f){var o='';if(f.b!=null)o+='<span class="each">Each half<b>'+f.b+'%</b></span>';
 return '<div class="mk5">'+o+'<span class="o15">Over 1.5<b>'+f.mk.o15+'%</b></span><span class="btts">BTTS<b>'+f.mk.btts+'%</b></span><span class="o25">Over 2.5<b>'+f.mk.o25+'%</b></span><span class="o35">Over 3.5<b>'+f.mk.o35+'%</b></span></div>'}
 function vpick(fx){var el=document.getElementById("vpick");var r=valueRows(fx);if(!r.length){el.innerHTML="";return}var f=r[0];
-el.innerHTML='<div class="vpick go" tabindex="0" role="button" data-k="'+f.k+'"><span class="badge">💰 Value pick of the day · over 2.5</span><div class="vm"><div><div class="match">'+esc(f.home)+' v '+esc(f.away)+'</div><div class="meta">'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · '+esc(countdown(f.kickoff))+'</div></div><div class="vo"><b>'+f.val.odds.toFixed(2)+'</b>fair '+f.val.fair.toFixed(2)+' · <span class="up">+'+Math.round(f.val.edge*100)+'% edge</span>'+(f.val.who!=="best available"?'<br><span class="small">'+esc(f.val.who)+'</span>':'')+'</div></div>'+mk5(f)+'</div>'}
+el.innerHTML='<div class="vpick go" tabindex="0" role="button" data-k="'+f.k+'"><span class="badge">💰 Value pick of the day · over 2.5 · evens+</span><div class="vm"><div><div class="match">'+esc(f.home)+' v '+esc(f.away)+'</div><div class="meta">'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · '+esc(countdown(f.kickoff))+'</div></div><div class="vo"><b>'+f.val.odds.toFixed(2)+'</b>fair '+f.val.fair.toFixed(2)+' · <span class="up">+'+Math.round(f.val.edge*100)+'% edge</span>'+(f.val.who!=="best available"?'<br><span class="small">'+esc(f.val.who)+'</span>':'')+'</div></div>'+mk5(f)+'</div>'}
 function valueList(fx){
 var rows=valueRows(fx).slice(0,8);
 var anyOdds=fx.some(function(f){return f.o25});
-document.getElementById("value").innerHTML=rows.map(function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · our chance '+f.mk.o25+'%'+(f.val.who!=="best available"?' · '+esc(f.val.who):'')+'</small></span><span class="odds"><b>'+f.val.odds.toFixed(2)+'</b><br>fair '+f.val.fair.toFixed(2)+'</span><span class="edge">+'+Math.round(f.val.edge*100)+'%<small>edge</small></span></li>'}).join("")||'<li class="empty">'+(anyOdds?"No value over 2.5 bets on this day.":"No odds for this day yet. They usually appear a day or two before kick-off.")+'</li>'}
+document.getElementById("value").innerHTML=rows.map(function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · our chance '+f.mk.o25+'%'+(f.val.who!=="best available"?' · '+esc(f.val.who):'')+'</small></span><span class="odds"><b>'+f.val.odds.toFixed(2)+'</b><br>fair '+f.val.fair.toFixed(2)+'</span><span class="edge">+'+Math.round(f.val.edge*100)+'%<small>edge</small></span></li>'}).join("")||'<li class="empty">'+(anyOdds?"No value over 2.5 bets at evens or bigger on this day.":"No odds for this day yet. They usually appear a day or two before kick-off.")+'</li>'}
 function acca(fx){
 var MK=[["each","Goal each half"],["btts","Both teams score"],["o15","Over 1.5"],["o25","Over 2.5"],["o35","Over 3.5"]];
 var legs=fx.map(function(f){var best=null;MK.forEach(function(m){var v=m[0]==="each"?f.b:f.mk[m[0]];if(v!=null&&(!best||v>best.p))best={f:f,key:m[0],name:m[1],p:v}});return best}).filter(Boolean)
