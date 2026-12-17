@@ -626,6 +626,8 @@ def cups(today, until, days, con, now, share1, season):
                 day = (now + timedelta(days=off)).strftime("%Y%m%d")
                 j = espn("%s/scoreboard?dates=%s" % (slug, day)) or {}
                 for ev in j.get("events") or []:
+                    if not isinstance(ev, dict):
+                        continue
                     when = uk_time(ev.get("date"))
                     _, h, a = espn_sides(ev)
                     if not when or not h or not a:
@@ -751,9 +753,15 @@ def espn_over25(ev):
     """Over 2.5 goals price from ESPN's odds (DraftKings), as decimal odds."""
     comp = (ev.get("competitions") or [{}])[0]
     for o in comp.get("odds") or []:
-        over = ((o.get("total") or {}).get("over") or {})
+        if not isinstance(o, dict):  # ESPN sometimes sends an empty slot
+            continue
+        over = (((o.get("total") or {}).get("over")) or {})
+        if not isinstance(over, dict):
+            continue
         for k in ("close", "current", "open"):
             x = over.get(k) or {}
+            if not isinstance(x, dict):
+                continue
             if str(x.get("line", "")).lower().replace(" ", "") in ("o2.5", "2.5"):
                 d = american_to_decimal(x.get("odds"))
                 if d and d > 1:
