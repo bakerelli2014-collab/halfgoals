@@ -9,6 +9,9 @@ Run it by double-clicking run.bat (or: python update.py).
 Uses only Python's built-in modules, so nothing extra to install.
 """
 import csv
+import difflib
+import re
+import unicodedata
 import io
 import json
 import math
@@ -605,7 +608,7 @@ def cups(today, until, days, con, now, share1, season):
     for slug, name, group in CUPS:
         try:
             national = group == "International"
-            fixtures = {}
+            fixtures, o25s = {}, {}
             for off in range(-3, days + 1):
                 day = (now + timedelta(days=off)).strftime("%Y%m%d")
                 j = espn("%s/scoreboard?dates=%s" % (slug, day)) or {}
@@ -626,6 +629,9 @@ def cups(today, until, days, con, now, share1, season):
                         continue
                     if off < 0 or ko[:10] < today or when.timestamp() > until:
                         continue
+                    o = espn_over25(ev)
+                    if o:
+                        o25s[mid] = {"dk": o}
                     fixtures[mid] = (ko, hn, an, (h.get("team") or {}).get("id"), (a.get("team") or {}).get("id"))
             lg = {"id": "C" + slug, "name": name, "country": group, "played": 0,
                   "avg": [round(2 * CUP_G * share1, 2), round(2 * CUP_G * (1 - share1), 2)], "fixtures": []}
@@ -648,13 +654,147 @@ def cups(today, until, days, con, now, share1, season):
                           market_chances(xg, [round(th, 3), round(ta, 3)]), now)
                 lg["fixtures"].append({"kickoff": ko, "home": hn, "away": an, "xg": xg, "p": p,
                                        "tg": [round(th, 3), round(ta, 3)], "st": [st(fh), st(fa)],
-                                       "o25": None, "games": [fh[0], fa[0]], "est": True})
+                                       "o25": o25s.get(mid), "games": [fh[0], fa[0]], "est": True})
             if lg["fixtures"]:
                 out.append(lg)
             print("%s %s: %d upcoming games" % (group, name, len(lg["fixtures"])))
         except Exception as e:  # never let one competition break the site
             print("%s %s: skipped (%s)" % (group, name, e))
     return out
+
+
+# ---------- league fixtures from ESPN too, so the weekend shows up early ----------
+ESPN_LEAGUES = {"E0": "eng.1", "E1": "eng.2", "E2": "eng.3", "E3": "eng.4", "EC": "eng.5", "SC0": "sco.1", "SC1": "sco.2",
+                "SC2": "sco.3", "SC3": "sco.4", "D1": "ger.1", "D2": "ger.2", "SP1": "esp.1", "SP2": "esp.2", "I1": "ita.1",
+                "I2": "ita.2", "F1": "fra.1", "F2": "fra.2", "N1": "ned.1", "B1": "bel.1", "P1": "por.1", "T1": "tur.1",
+                "G1": "gre.1"}
+STOP = {"fc", "afc", "cf", "sc", "the", "ksv", "kv", "kvc", "rc", "cd", "us", "ss", "ac", "tsv", "vfl", "vfb", "sv", "spvgg",
+        "ssc", "sk", "fk", "bk", "if", "aif", "k", "1", "04", "07", "98", "96", "05", "1846", "1899", "de", "nfc", "raal"}
+SWAP = {"utd": "united", "rvs": "rovers", "weds": "wednesday", "nottm": "nottingham", "nott": "nottingham", "man": "manchester",
+        "ath": "athletic", "sp": "sporting", "st": "saint", "ein": "eintracht", "peterboro": "peterborough", "koln": "cologne",
+        "mgladbach": "monchengladbach", "espanol": "espanyol", "olympiakos": "olympiacos", "levadeiakos": "levadiakos",
+        "goztep": "goztepe", "buyuksehyr": "basaksehir", "sth": "south", "for": "fortuna", "psg": "paris saint germain"}
+ALIAS = {  # football-data name -> words that ESPN uses
+    "Tottenham": "tottenham hotspur", "Ath Madrid": "atletico madrid", "Ath Bilbao": "athletic club", "La Coruna": "deportivo",
+    "Santander": "racing santander", "Vallecano": "rayo vallecano", "Celta B": "celta fortuna", "Sociedad B": "real sociedad ii",
+    "Sociedad": "real sociedad", "Inter": "internazionale", "Sp Lisbon": "sporting cp", "Sp Braga": "braga",
+    "Guimaraes": "vitoria guimaraes", "Paris SG": "paris saint germain", "Inverness C": "inverness caledonian thistle",
+    "Queens Park": "queens park", "St. Gilloise": "union gilloise", "St Truiden": "sint truidense", "Waregem": "zulte waregem",
+    "Beveren": "waasland beveren", "Standard": "standard liege", "Den Haag": "ado den haag", "Nijmegen": "nec nijmegen",
+    "Erzurumspor": "erzurum bb", "Rizespor": "caykur rizespor", "AEK": "aek athens", "Betis": "real betis", "Celta": "celta vigo",
+    "Hearts": "heart of midlothian", "Bayern Munich": "bayern munich", "Wolves": "wolverhampton wanderers", "Karlsruhe": "karlsruher",
+}
+
+
+def team_norm(s):
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    s = s.replace("&", " and ").replace("'", "")
+    words = [SWAP.get(w, w) for w in re.split(r"[^a-z0-9]+", s) if w]
+    return " ".join(w for w in words if w not in STOP)
+
+
+def match_teams(fd_names, espn_teams):
+    """espn_teams: list of (display, short). Returns {espn display name: football-data name}."""
+    def score(fd, et):
+        a = team_norm(ALIAS.get(fd, fd))
+        best = 0
+        for e in et:
+            b = team_norm(e)
+            if not a or not b:
+                continue
+            if a == b:
+                return 1.0
+            r = difflib.SequenceMatcher(None, a, b).ratio()
+            aw, bw = set(a.split()), set(b.split())
+            if aw <= bw or bw <= aw:
+                r = max(r, 0.85)
+            best = max(best, r)
+        return best
+    pairs = sorted(((score(fd, et), fd, et[0]) for fd in fd_names for et in espn_teams), reverse=True)
+    out, used = {}, set()
+    for sc, fd, ed in pairs:
+        if sc < 0.6:
+            break
+        if ed in out or fd in used:
+            continue
+        out[ed] = fd
+        used.add(fd)
+    return out
+
+
+def american_to_decimal(v):
+    try:
+        v = float(str(v).replace("+", ""))
+    except (TypeError, ValueError):
+        return None
+    if v >= 100:
+        return round(1 + v / 100, 2)
+    if v <= -100:
+        return round(1 + 100 / -v, 2)
+    return None
+
+
+def espn_over25(ev):
+    """Over 2.5 goals price from ESPN's odds (DraftKings), as decimal odds."""
+    comp = (ev.get("competitions") or [{}])[0]
+    for o in comp.get("odds") or []:
+        over = ((o.get("total") or {}).get("over") or {})
+        for k in ("close", "current", "open"):
+            x = over.get(k) or {}
+            if str(x.get("line", "")).lower().replace(" ", "") in ("o2.5", "2.5"):
+                d = american_to_decimal(x.get("odds"))
+                if d and d > 1:
+                    return d
+    return None
+
+
+def espn_league_fixtures(con, season, days, now):
+    """Adds upcoming league games from ESPN (matched to football-data's team names). Returns over 2.5 odds by match id."""
+    from datetime import timedelta
+    odds, added = {}, 0
+    print("Downloading league fixtures from ESPN...")
+    for code, slug in ESPN_LEAGUES.items():
+        try:
+            fd = sorted({t for r in con.execute("SELECT home, away FROM matches WHERE league=? AND season=?",
+                                                (code, season)) for t in r})
+            if not fd:
+                continue
+            evs = []
+            for off in range(0, days + 1):
+                j = espn("%s/scoreboard?dates=%s" % (slug, (now + timedelta(days=off)).strftime("%Y%m%d"))) or {}
+                evs += j.get("events") or []
+            teams = {}
+            for ev in evs:
+                for c in espn_sides(ev)[1:]:
+                    t = (c or {}).get("team") or {}
+                    if t.get("displayName"):
+                        teams[t["displayName"]] = (t["displayName"], t.get("shortDisplayName") or "")
+            names = match_teams(fd, list(teams.values()))
+            n = 0
+            for ev in evs:
+                if espn_done(ev):
+                    continue
+                when = uk_time(ev.get("date"))
+                _, h, a = espn_sides(ev)
+                if not when or not h or not a:
+                    continue
+                hn = names.get((h.get("team") or {}).get("displayName"))
+                an = names.get((a.get("team") or {}).get("displayName"))
+                if not hn or not an:
+                    continue
+                ko = when.strftime("%Y-%m-%dT%H:%M")
+                mid = "%s|%s|%s" % (code, ko[:10], hn)
+                con.execute("INSERT OR IGNORE INTO matches VALUES (?,?,?,?,?,?,NULL,NULL,NULL,NULL)",
+                            (mid, code, season, ko, hn, an))
+                o = espn_over25(ev)
+                if o:
+                    odds[mid] = {"dk": o}
+                n += 1
+            added += n
+        except Exception as e:  # never let one league break the site
+            print("  %s: ESPN fixtures skipped (%s)" % (code, e))
+    print("  %d league fixtures from ESPN" % added)
+    return odds
 
 
 def main():
@@ -685,6 +825,11 @@ def main():
             if o and fid:
                 odds[fid] = o
     print("  %d fixtures in your leagues" % len(mine))
+    try:
+        for mid, o in espn_league_fixtures(con, season, days, datetime.now()).items():
+            odds.setdefault(mid, o)
+    except Exception as e:
+        print("ESPN league fixtures skipped (%s)" % e)
     con.commit()
 
     now = datetime.now()

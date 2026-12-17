@@ -288,8 +288,8 @@ function tier(p){return p>=70?3:p>=55?2:1}
 function pois(l,k){var p=Math.exp(-l),c=p;for(var i=1;i<=k;i++){p*=l/i;c+=p}return c}
 function markets(f){var h,a;if(f.tg){h=f.tg[0];a=f.tg[1]}else{h=a=(f.xg[0]+f.xg[1])/2}var t=h+a;
 f.mk={btts:Math.round((1-Math.exp(-h))*(1-Math.exp(-a))*100),o15:Math.round((1-pois(t,1))*100),o25:Math.round((1-pois(t,2))*100),o35:Math.round((1-pois(t,3))*100)}}
-function bestOver(f){var o=f.o25;if(!o||!o.max&&!o.b365&&!o.ps)return null;
-var best=o.max||Math.max(o.b365||0,o.ps||0),who="best available";
+function bestOver(f){var o=f.o25;if(!o||!o.max&&!o.b365&&!o.ps&&!o.dk)return null;
+var best=o.max||Math.max(o.b365||0,o.ps||0,o.dk||0),who=(!o.max&&!o.b365&&!o.ps)?"DraftKings":"best available";
 if(o.b365&&o.b365>=best){best=o.b365;who="Bet365"}else if(o.ps&&o.ps>=best){best=o.ps;who="Pinnacle"}
 return{odds:best,who:who}}
 function valueList(fx){
@@ -315,14 +315,14 @@ var k=function(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"
 function wk20(){
 var wk=weekendDays(),fri=new Date(wk[0]+"T12:00");fri.setDate(fri.getDate()-1);
 var fk=fri.getFullYear()+"-"+String(fri.getMonth()+1).padStart(2,"0")+"-"+String(fri.getDate()).padStart(2,"0"),days=[fk,wk[0],wk[1]];
-var legs=ALL.filter(function(f){return !f.lg.ftonly&&f.b!=null&&days.indexOf(dkey(f.kickoff))>=0}).sort(function(a,b){return b.b-a.b}).slice(0,20);
+var legs=ALL.filter(function(f){return !f.lg.ftonly&&f.b!=null&&f.b>=70&&days.indexOf(dkey(f.kickoff))>=0}).sort(function(a,b){return b.b-a.b}).slice(0,20);
 var rank={};legs.forEach(function(f,i){rank[f.k]=i+1});
 legs.sort(function(a,b){return a.kickoff<b.kickoff?-1:a.kickoff>b.kickoff?1:0});
 document.getElementById("wk20title").textContent="Weekend "+(legs.length>=2?legs.length+"-fold":"acca")+": goal in each half ("+dlabel(fk)+" – "+dlabel(wk[1])+")";
-document.getElementById("wk20").innerHTML=legs.map(function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(dlabel(dkey(f.kickoff)))+' '+esc(f.kickoff.slice(11,16))+' · '+esc(lname(f.lg))+' · fair '+frac(100/f.b)+'</small></span><span class="pill s'+tier(f.b)+'">'+f.b+'%</span></li>'}).join("")||'<li class="empty">No weekend fixtures yet. They usually appear on Friday morning.</li>';
+document.getElementById("wk20").innerHTML=legs.map(function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(dlabel(dkey(f.kickoff)))+' '+esc(f.kickoff.slice(11,16))+' · '+esc(lname(f.lg))+' · fair '+frac(100/f.b)+'</small></span><span class="pill s'+tier(f.b)+'">'+f.b+'%</span></li>'}).join("")||'<li class="empty">No weekend games at 70% or better yet.</li>';
 var sum=document.getElementById("wk20sum");if(legs.length<2){sum.innerHTML="";return}
 var all=legs.reduce(function(a,f){return a*f.b/100},1),pc=all*100;
-sum.innerHTML='<span>Chance all '+legs.length+' come in<b>'+(pc<0.1?"under 0.1":pc<1?pc.toFixed(2):pc.toFixed(1))+'%</b></span><span>Fair acca odds<b>'+(1/all>=1000?Math.round(1/all).toLocaleString("en-GB"):(1/all).toFixed(1))+'</b></span><span class="n">'+(legs.length<20?'Only '+legs.length+' weekend games listed so far, so it\'s a '+legs.length+'-fold. Friday\'s and Sunday\'s games may still be added. ':'')+'A long shot by design: small stakes, and think about cashing out once most legs are in.</span>'}
+sum.innerHTML='<span>Chance all '+legs.length+' come in<b>'+(pc<0.1?"under 0.1":pc<1?pc.toFixed(2):pc.toFixed(1))+'%</b></span><span>Fair acca odds<b>'+(1/all>=1000?Math.round(1/all).toLocaleString("en-GB"):(1/all).toFixed(1))+'</b></span><span class="n">'+(legs.length<20?'Only '+legs.length+' weekend games are at 70% or better, so it\'s a '+legs.length+'-fold rather than padding it with weaker legs. ':'Every leg is 70% or better. ')+'A long shot by design: small stakes, and think about cashing out once most legs are in.</span>'}
 function o15acca(){
 var wk=weekendDays(),fx=ALL.filter(function(f){return o15Range==="day"?dkey(f.kickoff)===day:wk.indexOf(dkey(f.kickoff))>=0});
 var opts=document.getElementById("o15opts");
