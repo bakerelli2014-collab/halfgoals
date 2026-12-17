@@ -483,6 +483,12 @@ CUPS = [  # (ESPN code, name, the button it sits under on the site)
     ("fifa.world", "World Cup", "International"), ("uefa.euro", "Euros", "International"),
     ("fifa.worldq.conmebol", "World Cup qualifiers (S. America)", "International"),
     ("conmebol.america", "Copa America", "International"), ("caf.nations", "Africa Cup of Nations", "International"),
+    # extra leagues that only ESPN has (worked out the same way as the cup games)
+    ("cze.1", "First League", "Czech Republic"), ("ned.2", "Eerste Divisie", "Netherlands"),
+    ("aut.2", "2. Liga", "Austria"), ("sui.2", "Challenge League", "Switzerland"), ("den.2", "1st Division", "Denmark"),
+    ("tur.2", "1. Lig", "Turkey"), ("isr.1", "Premier League", "Israel"), ("cyp.1", "First Division", "Cyprus"),
+    ("nir.1", "Premiership", "Northern Ireland"), ("wal.1", "Cymru Premier", "Wales"),
+    ("ksa.1", "Pro League", "Saudi Arabia"), ("aus.1", "A-League", "Australia"),
 ]
 CUP_G = 1.35  # goals per team per game, used until a team has played plenty
 CUP_K = 6
