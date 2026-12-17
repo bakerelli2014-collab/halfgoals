@@ -188,6 +188,34 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 .xg div{background:#F6F8F6;border-radius:10px;padding:8px 10px;font-size:14px}
 .xg b{font:800 22px "Barlow Condensed",sans-serif;display:block}
 @media (max-width:480px){.st{font-size:12.5px}.st th,.st td{padding:6px 3px}}
+/* new layout bits */
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px}
+.topbar .updated{margin:0}
+.resbtn{font:700 14px Barlow,sans-serif;color:var(--pitch);background:#FFD93B;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.mk5{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.mk5 span{font:700 13px Barlow,sans-serif;border-radius:8px;padding:5px 9px;background:var(--lowbg);color:#3C4A41}
+.mk5 span b{font:800 17px "Barlow Condensed",sans-serif;margin-left:4px}
+.mk5 .each{background:#FFF0D6;color:#9A5A00}.mk5 .o15{background:var(--strongbg);color:#0B7A3D}.mk5 .btts{background:#FCE4EE;color:#B0124F}.mk5 .o25{background:#E2ECFF;color:#1E4FB0}.mk5 .o35{background:#EFE6FF;color:#6A35C0}
+.vpick{margin-top:12px;background:#fff;border:2px solid #2F6FE4;border-radius:18px;padding:14px 18px;box-shadow:0 8px 24px rgba(15,31,21,.08)}
+.vpick .badge{display:inline-flex;background:#2F6FE4;color:#fff;font:800 13px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:999px;padding:5px 12px}
+.vpick .vm{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.vpick .match{font:800 26px/1.05 "Barlow Condensed",sans-serif}
+.vpick .meta{color:var(--muted);font-weight:500;font-size:14px;margin-top:2px}
+.vpick .vo{text-align:right;font-weight:600;font-size:14px}
+.vpick .vo b{font:800 30px/1 "Barlow Condensed",sans-serif;color:#1E4FB0;display:block}
+.wk2{display:grid;gap:4px 18px}
+@media (min-width:820px){.wk2{grid-template-columns:3fr 2fr}}
+.wk2 section+section{border-top:1px solid var(--rule)}
+@media (min-width:820px){.wk2 section+section{border-top:0;border-left:1px solid var(--rule);padding-left:16px}}
+.wk2 .byp ol li{grid-template-columns:26px 1fr auto;gap:8px;padding:8px 0}
+.wk2 .byp .m{font-size:14px}.wk2 .byp .pill{font-size:19px;min-width:52px;padding:5px 8px}
+.wk2 .byp .rank{width:24px;height:24px;font-size:13px}
+.wk2 .byko ol li{grid-template-columns:52px 1fr auto}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
+.tabs button{font:700 14px Barlow,sans-serif;color:var(--ink);background:#fff;border:1.5px solid var(--rule);border-radius:999px;padding:7px 14px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--pitch);border-color:var(--pitch);color:#fff}
+#eng12 li{grid-template-columns:58px 1fr auto!important}
+.lim{font:700 12px Barlow,sans-serif;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -197,7 +225,7 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <div class="brand"><div class="ball" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#0F1F15" stroke-width="2"/><polygon points="16,9 22,13.5 19.8,20.5 12.2,20.5 10,13.5" fill="#0F1F15"/><path d="M16 9V2.5M22 13.5l6-2M19.8 20.5l4 5.5M12.2 20.5l-4 5.5M10 13.5l-6-2" stroke="#0F1F15" stroke-width="1.6"/></svg></div>
 <h1>Goals, Goals <span>&amp; More Goals</span></h1></div>
 <p class="tag">Goal in each half, both teams to score and over goals, across 38 leagues.</p>
-<p class="updated" id="updated"></p>
+<div class="topbar"><p class="updated" id="updated"></p><button class="resbtn" id="resbtn" type="button">📊 How the picks did</button></div>
 </div></div>
 <div class="daybar"><div class="wrap"><div class="days" id="days" role="group" aria-label="Choose a day"></div></div></div>
 </header>
@@ -206,27 +234,30 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <div id="note"></div>
 
 <section class="hero" id="hero" hidden></section>
+<div id="vpick"></div>
 
-<section id="hist" hidden>
-<h2 id="histtitle">How the picks did</h2>
-<p class="sub">Each list as it stood before kick-off, checked against the final scores. Tap a list to see every game.</p>
-<div class="chips sm" id="histdays" role="group" aria-label="Choose a results day"></div>
-<div id="histbody"></div>
-</section>
+<h2 id="engtitle">English 12-fold: goal in each half</h2>
+<p class="sub">Your weekend main bet: the 12 English games most likely to have a goal in each half, in kick-off order. Premier League down to the National League.</p>
+<div class="tabs" id="engtabs" role="group" aria-label="Choose Saturday or Sunday"></div>
+<div class="panel acca"><ol id="eng12"></ol><div class="accasum" id="eng12sum"></div></div>
+
+<h2 id="wkgtitle">Weekend 20-fold: goal in each half</h2>
+<p class="sub">Friday to Sunday. Only games at 67% or better, and no more than 4 from any one league.</p>
+<div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wkg_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wkg_p"></ol></section></div><div class="accasum" id="wkg_sum"></div></div>
+
+<h2 id="wkotitle">Weekend 20-fold: over 1.5 goals</h2>
+<p class="sub">Friday to Sunday. Only games at 67% or better, and no more than 4 from any one league.</p>
+<div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wko_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wko_p"></ol></section></div><div class="accasum" id="wko_sum"></div></div>
 
 <h2 id="accatitle">The 8-fold accumulator</h2>
-<p class="sub">The 8 most likely bets of the day across every market, one per match (bookies won't let you put two bets from the same game in one acca).</p>
+<p class="sub">The 8 most likely bets of the day across every market, one per match.</p>
 <div class="panel acca"><ol id="acca"></ol><div class="accasum" id="accasum"></div></div>
-
-<h2 id="wk20title">Weekend 20-fold: goal in each half</h2>
-<p class="sub">The 20 matches across Friday, Saturday and Sunday most likely to have a goal in each half. Listed in kick-off order, so you can follow it through the weekend.</p>
-<div class="panel acca"><ol id="wk20"></ol><div class="accasum" id="wk20sum"></div></div>
 
 <h2 id="o15title">Over 1.5 goals 15-fold</h2>
 <p class="sub">The 15 matches most likely to have 2 or more goals, with our fair odds for each and for the whole acca.</p>
 <div class="chips" id="o15opts" role="group" aria-label="Over 1.5 acca options"></div>
 <div class="panel acca"><ol id="o15acca"></ol><div class="accasum" id="o15sum"></div></div>
-<div class="note" style="margin-top:12px"><b>Tip: use William Hill for this one.</b> They add a bonus on accas where every leg is 1/5 or longer, and the bonus grows with the number of legs. Legs marked <b>short</b> are likely to be priced shorter than 1/5, so they might not count. Bonus rules change, so check <a href="https://sports.williamhill.com/betting/en-gb/football" target="_blank" rel="noopener">William Hill's current terms</a> before you bet.</div>
+<div class="note" style="margin-top:12px"><b>Tip: use William Hill for this one.</b> They add a bonus on accas where every leg is 1/5 or longer. Legs marked <b>short</b> are likely to be priced shorter than 1/5, so they might not count. Check <a href="https://sports.williamhill.com/betting/en-gb/football" target="_blank" rel="noopener">William Hill's current terms</a> before you bet.</div>
 
 <h2 id="bothtitle">Top 12: goal in each half</h2>
 <p class="sub">Chance of at least one goal in the first half <b>and</b> at least one in the second. <b>Tap any game</b> to see why.</p>
@@ -236,29 +267,21 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <section class="panel byko"><h3 class="lh">Same games by kick-off</h3><ol id="topbothko"></ol></section>
 </div>
 
-<h2 id="engtitle">Top 12 English games</h2>
-<p class="sub">Premier League, Championship, League One, League Two and National League.</p>
+<div id="eng10wrap">
+<h2 id="eng10title">Top 10 English games</h2>
+<p class="sub">Goal in each half. Only shown when there are at least 10 English games on the day.</p>
 <div class="panel"><ol id="topeng"></ol></div>
-
-<h2 id="toptitle">Each half on its own</h2>
-<div class="twocol">
-<section class="panel a"><h3>First-half goal</h3><ol id="top1"></ol></section>
-<section class="panel b"><h3>Second-half goal</h3><ol id="top2"></ol></section>
 </div>
 
-<h2 id="mktitle">More goal markets: top 10</h2>
-<p class="sub">Both teams to score, and total goals over 1.5, 2.5 and 3.5 in the match.</p>
-<div class="twocol">
-<section class="panel mk k1"><h3>Both teams to score</h3><ol id="mk_btts"></ol></section>
-<section class="panel mk k2"><h3>Over 1.5 goals</h3><ol id="mk_o15"></ol></section>
-<section class="panel mk k3"><h3>Over 2.5 goals</h3><ol id="mk_o25"></ol></section>
-<section class="panel mk k4"><h3>Over 3.5 goals</h3><ol id="mk_o35"></ol></section>
-</div>
+<h2 id="mktitle">More markets: top 10</h2>
+<p class="sub">Pick a market.</p>
+<div class="tabs" id="mktabs" role="group" aria-label="Choose a market"></div>
+<div class="panel mk" id="mkpanel"><ol id="mklist"></ol></div>
 
 <h2 id="valtitle">Value picks: over 2.5 goals</h2>
-<p class="sub">Games where the bookies' best price pays more than our chance says it should. <b>Edge</b> = how much better the price is than fair odds. Tap a game to see why.</p>
+<p class="sub">Games where the bookies' price pays more than our chance says it should. <b>Edge</b> = how much better the price is than fair odds.</p>
 <div class="panel" id="valpanel"><ol id="value"></ol></div>
-<p class="small" style="margin-top:6px">Odds come from football-data.co.uk and can be hours old, so check the price before you bet. A big edge can also mean our model has missed team news or injuries.</p>
+<p class="small" style="margin-top:6px">Odds can be hours old, so check the price before you bet. A big edge can also mean our model has missed team news or injuries.</p>
 
 <h2>All matches</h2>
 <p class="sub">Most likely first. Pick a country, then a league.</p>
@@ -292,9 +315,15 @@ function bestOver(f){var o=f.o25;if(!o||!o.max&&!o.b365&&!o.ps&&!o.dk)return nul
 var best=o.max||Math.max(o.b365||0,o.ps||0,o.dk||0),who=(!o.max&&!o.b365&&!o.ps)?"DraftKings":"best available";
 if(o.b365&&o.b365>=best){best=o.b365;who="Bet365"}else if(o.ps&&o.ps>=best){best=o.ps;who="Pinnacle"}
 return{odds:best,who:who}}
-function valueList(fx){
+function valueRows(fx){
 var rows=[];fx.forEach(function(f){var b=bestOver(f);if(!b)return;var p=f.mk.o25/100;var e=p*b.odds-1;f.val={odds:b.odds,who:b.who,fair:p>0?1/p:0,edge:e};if(e>0)rows.push(f)});
-rows.sort(function(a,b){return b.val.edge-a.val.edge});rows=rows.slice(0,8);
+rows.sort(function(a,b){return b.val.edge-a.val.edge});return rows}
+function mk5(f){var o='';if(f.b!=null)o+='<span class="each">Each half<b>'+f.b+'%</b></span>';
+return '<div class="mk5">'+o+'<span class="o15">Over 1.5<b>'+f.mk.o15+'%</b></span><span class="btts">BTTS<b>'+f.mk.btts+'%</b></span><span class="o25">Over 2.5<b>'+f.mk.o25+'%</b></span><span class="o35">Over 3.5<b>'+f.mk.o35+'%</b></span></div>'}
+function vpick(fx){var el=document.getElementById("vpick");var r=valueRows(fx);if(!r.length){el.innerHTML="";return}var f=r[0];
+el.innerHTML='<div class="vpick go" tabindex="0" role="button" data-k="'+f.k+'"><span class="badge">💰 Value pick of the day · over 2.5</span><div class="vm"><div><div class="match">'+esc(f.home)+' v '+esc(f.away)+'</div><div class="meta">'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · '+esc(countdown(f.kickoff))+'</div></div><div class="vo"><b>'+f.val.odds.toFixed(2)+'</b>fair '+f.val.fair.toFixed(2)+' · <span class="up">+'+Math.round(f.val.edge*100)+'% edge</span>'+(f.val.who!=="best available"?'<br><span class="small">'+esc(f.val.who)+'</span>':'')+'</div></div>'+mk5(f)+'</div>'}
+function valueList(fx){
+var rows=valueRows(fx).slice(0,8);
 var anyOdds=fx.some(function(f){return f.o25});
 document.getElementById("value").innerHTML=rows.map(function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · our chance '+f.mk.o25+'%'+(f.val.who!=="best available"?' · '+esc(f.val.who):'')+'</small></span><span class="odds"><b>'+f.val.odds.toFixed(2)+'</b><br>fair '+f.val.fair.toFixed(2)+'</span><span class="edge">+'+Math.round(f.val.edge*100)+'%<small>edge</small></span></li>'}).join("")||'<li class="empty">'+(anyOdds?"No value over 2.5 bets on this day.":"No odds for this day yet. They usually appear a day or two before kick-off.")+'</li>'}
 function acca(fx){
@@ -312,17 +341,45 @@ function frac(d){var x=d-1,F=[[1,10],[1,9],[1,8],[1,7],[1,6],[1,5],[2,9],[1,4],[
 F.forEach(function(f){if(Math.abs(f[0]/f[1]-x)<Math.abs(b[0]/b[1]-x))b=f});return b[0]+"/"+b[1]}
 function weekendDays(){var base=new Date((day||new Date().toISOString().slice(0,10))+"T12:00"),w=base.getDay();var sat=new Date(base);sat.setDate(base.getDate()+(w===0?-1:(6-w)));var sun=new Date(sat);sun.setDate(sat.getDate()+1);
 var k=function(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};return[k(sat),k(sun)]}
-function wk20(){
-var wk=weekendDays(),fri=new Date(wk[0]+"T12:00");fri.setDate(fri.getDate()-1);
-var fk=fri.getFullYear()+"-"+String(fri.getMonth()+1).padStart(2,"0")+"-"+String(fri.getDate()).padStart(2,"0"),days=[fk,wk[0],wk[1]];
-var legs=ALL.filter(function(f){return !f.lg.ftonly&&f.b!=null&&f.b>=67&&days.indexOf(dkey(f.kickoff))>=0}).sort(function(a,b){return b.b-a.b}).slice(0,20);
+function wkDays(){var wk=weekendDays(),fri=new Date(wk[0]+"T12:00");fri.setDate(fri.getDate()-1);
+var fk=fri.getFullYear()+"-"+String(fri.getMonth()+1).padStart(2,"0")+"-"+String(fri.getDate()).padStart(2,"0");return[fk,wk[0],wk[1]]}
+function pval(f,key){return key==="each"?f.b:f.mk[key]}
+function wkAcca(pre,key,name){
+var days=wkDays(),MIN=67,CAP=4,per={},legs=[];
+ALL.filter(function(f){var v=pval(f,key);return v!=null&&v>=MIN&&days.indexOf(dkey(f.kickoff))>=0}).sort(function(a,b){return pval(b,key)-pval(a,key)}).forEach(function(f){
+ if(legs.length>=20)return;var id=f.lg.id;if((per[id]||0)>=CAP)return;per[id]=(per[id]||0)+1;legs.push(f)});
+var byP=legs.slice(),rank={};byP.forEach(function(f,i){rank[f.k]=i+1});
+var byKo=legs.slice().sort(function(a,b){return a.kickoff<b.kickoff?-1:a.kickoff>b.kickoff?1:0});
+document.getElementById(pre+"title").textContent="Weekend "+(legs.length>=2?legs.length+"-fold":"acca")+": "+name+" ("+dlabel(days[0])+" – "+dlabel(days[2])+")";
+var empty='<li class="empty">No weekend games at '+MIN+'% or better yet.</li>';
+document.getElementById(pre+"_ko").innerHTML=byKo.map(function(f){var v=pval(f,key);return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="kot">'+esc(f.kickoff.slice(11,16))+'<small>'+esc(dlabel(dkey(f.kickoff)).split(" ")[0])+'</small></span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small><span class="rk">#'+rank[f.k]+'</span>'+esc(lname(f.lg))+' · fair '+frac(100/v)+'</small></span><span class="pill s'+tier(v)+'">'+v+'%</span></li>'}).join("")||empty;
+document.getElementById(pre+"_p").innerHTML=byP.map(function(f,i){var v=pval(f,key);return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'</span><span class="pill s'+tier(v)+'">'+v+'%</span></li>'}).join("")||empty;
+var sum=document.getElementById(pre+"_sum");if(legs.length<2){sum.innerHTML="";return}
+var all=legs.reduce(function(a,f){return a*pval(f,key)/100},1),pc=all*100;
+sum.innerHTML='<span>Chance all '+legs.length+' come in<b>'+(pc<0.1?"under 0.1":pc<1?pc.toFixed(2):pc.toFixed(1))+'%</b></span><span>Fair acca odds<b>'+(1/all>=1000?Math.round(1/all).toLocaleString("en-GB"):(1/all).toFixed(1))+'</b></span><span class="n">'+(legs.length<20?'Only '+legs.length+' weekend games make the cut, so it\'s a '+legs.length+'-fold rather than padding it with weaker legs. ':'Every leg is '+MIN+'% or better. ')+'Small stakes, and think about cashing out once most legs are in.</span>'}
+var engDay=null;
+function eng12(){
+var wk=weekendDays();if(!engDay||wk.indexOf(engDay)<0)engDay=(day===wk[1])?wk[1]:wk[0];
+document.getElementById("engtabs").innerHTML=wk.map(function(k){return '<button data-e="'+k+'" aria-pressed="'+(k===engDay)+'">'+esc(dlabel(k))+'</button>'}).join("");
+var legs=ALL.filter(function(f){return f.b!=null&&f.lg.country==="England"&&dkey(f.kickoff)===engDay}).sort(function(a,b){return b.b-a.b}).slice(0,12);
 var rank={};legs.forEach(function(f,i){rank[f.k]=i+1});
-legs.sort(function(a,b){return a.kickoff<b.kickoff?-1:a.kickoff>b.kickoff?1:0});
-document.getElementById("wk20title").textContent="Weekend "+(legs.length>=2?legs.length+"-fold":"acca")+": goal in each half ("+dlabel(fk)+" – "+dlabel(wk[1])+")";
-document.getElementById("wk20").innerHTML=legs.map(function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(dlabel(dkey(f.kickoff)))+' '+esc(f.kickoff.slice(11,16))+' · '+esc(lname(f.lg))+' · fair '+frac(100/f.b)+'</small></span><span class="pill s'+tier(f.b)+'">'+f.b+'%</span></li>'}).join("")||'<li class="empty">No weekend games at 67% or better yet.</li>';
-var sum=document.getElementById("wk20sum");if(legs.length<2){sum.innerHTML="";return}
+var ko=legs.slice().sort(function(a,b){return a.kickoff<b.kickoff?-1:a.kickoff>b.kickoff?1:rank[a.k]-rank[b.k]});
+document.getElementById("engtitle").textContent="English "+(legs.length>=2?legs.length+"-fold":"acca")+" for "+dlabel(engDay)+": goal in each half";
+document.getElementById("eng12").innerHTML=ko.map(function(f){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="kot">'+esc(f.kickoff.slice(11,16))+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small><span class="rk">#'+rank[f.k]+'</span>'+esc(f.lg.name)+' · fair '+frac(100/f.b)+'</small></span><span class="pill s'+tier(f.b)+'">'+f.b+'%</span></li>'}).join("")||'<li class="empty">No English games listed for '+esc(dlabel(engDay))+' yet.</li>';
+var sum=document.getElementById("eng12sum");if(legs.length<2){sum.innerHTML="";return}
 var all=legs.reduce(function(a,f){return a*f.b/100},1),pc=all*100;
-sum.innerHTML='<span>Chance all '+legs.length+' come in<b>'+(pc<0.1?"under 0.1":pc<1?pc.toFixed(2):pc.toFixed(1))+'%</b></span><span>Fair acca odds<b>'+(1/all>=1000?Math.round(1/all).toLocaleString("en-GB"):(1/all).toFixed(1))+'</b></span><span class="n">'+(legs.length<20?'Only '+legs.length+' weekend games are at 67% or better, so it\'s a '+legs.length+'-fold rather than padding it with weaker legs. ':'Every leg is 67% or better. ')+'A long shot by design: small stakes, and think about cashing out once most legs are in.</span>'}
+sum.innerHTML='<span>Chance all '+legs.length+' come in<b>'+(pc<0.1?"under 0.1":pc<1?pc.toFixed(2):pc.toFixed(1))+'%</b></span><span>Fair acca odds<b>'+(1/all>=1000?Math.round(1/all).toLocaleString("en-GB"):(1/all).toFixed(1))+'</b></span>'+(legs.length<12?'<span class="n">Only '+legs.length+' English games listed for this day so far.</span>':'')}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#engtabs button");if(!b)return;engDay=b.dataset.e;eng12()});
+var mkSel="o15";
+var MKT=[["o15","Over 1.5"],["o25","Over 2.5"],["o35","Over 3.5"],["btts","Both teams score"],["h1","1st-half goal"],["h2","2nd-half goal"]];
+function mkTabs(fx){
+document.getElementById("mktabs").innerHTML=MKT.map(function(m){return '<button data-m="'+m[0]+'" aria-pressed="'+(m[0]===mkSel)+'">'+m[1]+'</button>'}).join("");
+var val=function(f){return mkSel==="h1"?(f.p?f.p[0]:null):mkSel==="h2"?(f.p?f.p[1]:null):f.mk[mkSel]};
+var s=fx.filter(function(f){return val(f)!=null}).sort(function(a,b){return val(b)-val(a)}).slice(0,10);
+var cls={o15:"k2",o25:"k3",o35:"k4",btts:"k1",h1:"a",h2:"b"}[mkSel];document.getElementById("mkpanel").className="panel mk "+cls;
+document.getElementById("mklist").innerHTML=s.map(function(f,i){var v=val(f);return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="pill s'+tier(v)+'">'+v+'%</span></li>'}).join("")||'<li class="empty">No matches on this day.</li>'}
+var curFx=[];
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#mktabs button");if(!b)return;mkSel=b.dataset.m;mkTabs(curFx)});
 function o15acca(){
 var wk=weekendDays(),fx=ALL.filter(function(f){return o15Range==="day"?dkey(f.kickoff)===day:wk.indexOf(dkey(f.kickoff))>=0});
 var opts=document.getElementById("o15opts");
@@ -337,19 +394,21 @@ sum.innerHTML='<span>Chance all '+legs.length+' come in<b>'+(all*100<1?(all*100)
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#o15opts button");if(!b)return;if(b.dataset.r)o15Range=b.dataset.r;if(b.dataset.b)o15Bonus=!o15Bonus;o15acca()});
 var histSel=0;
 function drawHist(){
-var H=D.history||[],sec=document.getElementById("hist");if(!H.length){sec.hidden=true;return}sec.hidden=false;
-if(histSel>=H.length)histSel=0;
-document.getElementById("histdays").innerHTML=H.map(function(h,i){return '<button data-h="'+i+'" aria-pressed="'+(i===histSel)+'">'+esc(dlabel(h.day))+'</button>'}).join("");
-var h=H[histSel];document.getElementById("histtitle").textContent="How the picks did: "+dlabel(h.day);
+var H=D.history||[],d=document.getElementById("dlg");
+var head='<div class="dh"><div class="t" id="dlgt">How the picks did</div><div class="s">Each list as it stood before kick-off, checked against the final scores.</div><button class="x" aria-label="Close" onclick="document.getElementById(\'dlg\').close()">×</button></div><div class="db">';
+if(!H.length){document.getElementById("dlgbody").innerHTML=head+'<p class="empty">No results yet.</p></div>';return}
+if(histSel>=H.length)histSel=0;var h=H[histSel];
 var MN={each:"Goal each half",btts:"Both teams score",o15:"Over 1.5",o25:"Over 2.5",o35:"Over 3.5"};
-document.getElementById("histbody").innerHTML='<div class="hl">'+h.lists.map(function(l){
+document.getElementById("dlgbody").innerHTML=head+'<div class="chips sm" id="histdays" role="group" aria-label="Choose a results day">'+H.map(function(x,i){return '<button data-h="'+i+'" aria-pressed="'+(i===histSel)+'">'+esc(dlabel(x.day))+'</button>'}).join("")+'</div><div class="hl" style="grid-template-columns:1fr">'+h.lists.map(function(l){
  var done=l.legs.filter(function(g){return g.won!==null}),won=done.filter(function(g){return g.won}).length,wait=l.legs.length-done.length;
  var cls,txt;
  if(l.acca){if(done.length&&won<done.length){cls="bad";txt="Lost"}else if(wait){cls="mid";txt=won+"/"+l.legs.length}else{cls="good";txt="Landed!"}}
  else{var r=done.length?won/done.length:0;cls=!done.length?"mid":r>=.7?"good":r>=.5?"mid":"bad";txt=won+"/"+done.length}
  var sub=(l.acca?won+" of "+l.legs.length+" legs won":done.length?Math.round(won/done.length*100)+"% came in":"Waiting for results")+(wait?" · "+wait+" result"+(wait>1?"s":"")+" not in yet":"");
  return '<details><summary><span>'+esc(l.name)+'<small>'+esc(sub)+'</small></span><span class="sc '+cls+'">'+esc(txt)+'</span></summary><ul>'+l.legs.map(function(g){
-  return '<li><span class="tick '+(g.won===null?"w":g.won?"y":"n")+'">'+(g.won===null?"…":g.won?"✓":"✗")+'</span><span>'+esc(g.home)+' v '+esc(g.away)+'<small>'+(l.id==="acca"?esc(MN[g.m])+' · ':'')+esc(g.p)+'% · '+esc(g.league)+'</small></span><span class="res">'+esc(g.score||"–")+'</span></li>'}).join("")+'</ul></details>'}).join("")+'</div>'}
+  return '<li><span class="tick '+(g.won===null?"w":g.won?"y":"n")+'">'+(g.won===null?"…":g.won?"✓":"✗")+'</span><span>'+esc(g.home)+' v '+esc(g.away)+'<small>'+(l.id==="acca"?esc(MN[g.m])+' · ':'')+esc(g.p)+'% · '+esc(g.league)+'</small></span><span class="res">'+esc(g.score||"–")+'</span></li>'}).join("")+'</ul></details>'}).join("")+'</div></div>'}
+function openHist(){drawHist();var d=document.getElementById("dlg");if(!d.open){if(d.showModal)d.showModal();else d.setAttribute("open","")}}
+document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#resbtn"))openHist()});
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#histdays button");if(!b)return;histSel=+b.dataset.h;drawHist()});
 function topMarket(id,fx,key){
 var s=fx.slice().sort(function(a,b){return b.mk[key]-a.mk[key]}).slice(0,10),html="";
@@ -394,7 +453,7 @@ function hero(fx){
 var el=document.getElementById("hero");
 if(!fx.length){el.hidden=true;return}
 var f=fx.slice().sort(function(a,b){return b.b-a.b})[0];el.hidden=false;
-el.className='hero go';el.tabIndex=0;el.setAttribute('role','button');el.dataset.k=f.k;el.innerHTML='<span class="badge">★ Pick of the day</span><div class="grid"><div><div class="match">'+esc(f.home)+' v '+esc(f.away)+'</div><div class="meta">'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · '+esc(countdown(f.kickoff))+'</div><div class="halves"><span class="hp a">1st half '+f.p[0]+'%</span><span class="hp b">2nd half '+f.p[1]+'%</span></div></div><div class="big">'+f.b+'%<small>Goal in each half</small></div></div>'}
+el.className='hero go';el.tabIndex=0;el.setAttribute('role','button');el.dataset.k=f.k;el.innerHTML='<span class="badge">★ Pick of the day</span><div class="grid"><div><div class="match">'+esc(f.home)+' v '+esc(f.away)+'</div><div class="meta">'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · '+esc(countdown(f.kickoff))+'</div><div class="halves"><span class="hp a">1st half '+f.p[0]+'%</span><span class="hp b">2nd half '+f.p[1]+'%</span></div></div><div class="big">'+f.b+'%<small>Goal in each half</small></div></div>'+mk5(f)}
 function card(f){
 if(f.lg.ftonly){var t2=tier(f.mk.o25);
 return '<div class="card go c'+t2+'" tabindex="0" role="button" data-k="'+f.k+'"><div class="ctop"><div class="teams">'+esc(f.home)+' v '+esc(f.away)+'<span class="lg">'+esc(lname(f.lg))+'</span></div><div class="ko">'+esc(f.kickoff.slice(11,16))+'<small>'+esc(countdown(f.kickoff))+'</small></div></div>'+
@@ -408,18 +467,18 @@ return '<div class="card go c'+t+'" tabindex="0" role="button" data-k="'+f.k+'">
 '<div class="key" style="margin-top:8px"><span>BTTS <b>'+f.mk.btts+'%</b></span><span>Over 1.5 <b>'+f.mk.o15+'%</b></span><span>Over 2.5 <b>'+f.mk.o25+'%</b></span><span>Over 3.5 <b>'+f.mk.o35+'%</b></span></div>'+
 '<div class="more">Tap for the full breakdown ›</div></div>'}
 function render(){
-var fx=ALL.filter(function(f){return dkey(f.kickoff)===day});
+var fx=ALL.filter(function(f){return dkey(f.kickoff)===day});curFx=fx;
 var dl=day?dlabel(day):"today";
 var hx=fx.filter(function(f){return !f.lg.ftonly});
-hero(hx);
-document.getElementById("bothtitle").textContent="Top "+Math.min(12,hx.length)+" for "+dl+": goal in each half";acca(fx);wk20();o15acca();
-var eng=hx.filter(function(f){return f.lg.country==="England"});document.getElementById("engtitle").textContent=(eng.length?"Top "+Math.min(12,eng.length)+" ":"")+"English games for "+dl;
+hero(hx);vpick(fx);eng12();wkAcca("wkg","each","goal in each half");wkAcca("wko","o15","over 1.5 goals");
+document.getElementById("bothtitle").textContent="Top "+Math.min(12,hx.length)+" for "+dl+": goal in each half";acca(fx);o15acca();
+var eng=hx.filter(function(f){return f.lg.country==="England"});
+document.getElementById("eng10wrap").hidden=eng.length<10;
+document.getElementById("eng10title").textContent="Top 10 English games for "+dl;
 topBoth(hx,"topboth",12);
-topBoth(fx.filter(function(f){return f.lg.country==="England"}),"topeng",12);
-topList("top1",hx,0);topList("top2",hx,1);
-document.getElementById("mktitle").textContent="More goal markets: top "+Math.min(10,fx.length)+" for "+dl;
+if(eng.length>=10)topBoth(eng,"topeng",10);
+document.getElementById("mktitle").textContent="More markets: top 10 for "+dl;mkTabs(fx);
 document.getElementById("valtitle").textContent="Value picks for "+dl+": over 2.5 goals";valueList(fx);
-topMarket("mk_btts",fx,"btts");topMarket("mk_o15",fx,"o15");topMarket("mk_o25",fx,"o25");topMarket("mk_o35",fx,"o35");
 var mine=fx.filter(function(f){return (ctySel==="all"||f.lg.country===ctySel)&&(lgSel==="all"||f.lg.id===lgSel)}).sort(function(a,b){return (b.b==null?b.mk.o25*.8:b.b)-(a.b==null?a.mk.o25*.8:a.b)});
 document.getElementById("list").innerHTML=mine.length?'<div class="cards">'+mine.map(card).join("")+'</div>':'<p class="empty">No matches for this league on this day. Try another day or another league.</p>'}
 
@@ -462,7 +521,6 @@ document.getElementById("note").innerHTML='<div class="note"><strong>No data yet
 }else{
 document.getElementById("updated").textContent="Updated "+D.updated;
 build();
-drawHist();
 if(!ALL.length)document.getElementById("note").innerHTML='<div class="note">No upcoming fixtures right now. New fixtures usually appear on Tuesdays and Fridays.</div>';
 render();
 }
