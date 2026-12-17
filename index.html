@@ -245,6 +245,10 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <p class="sub">Friday to Sunday. Only games at 67% or better, and no more than 4 from any one league.</p>
 <div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wkg_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wkg_p"></ol></section></div><div class="accasum" id="wkg_sum"></div></div>
 
+<h2 id="wkvtitle">Weekend value 20-fold: over 1.5 goals</h2>
+<p class="sub">Friday to Sunday. Every leg is 1/5 or longer (our fair odds), so the acca pays a proper price and the legs should count for William Hill's acca bonus. Only games at 67% or better, max 4 per league.</p>
+<div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wkv_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wkv_p"></ol></section></div><div class="accasum" id="wkv_sum"></div></div>
+
 <h2 id="wkotitle">Weekend 20-fold: over 1.5 goals</h2>
 <p class="sub">Friday to Sunday. Only games at 67% or better, and no more than 4 from any one league.</p>
 <div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wko_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wko_p"></ol></section></div><div class="accasum" id="wko_sum"></div></div>
@@ -351,13 +355,13 @@ var k=function(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"
 function wkDays(){var wk=weekendDays(),fri=new Date(wk[0]+"T12:00");fri.setDate(fri.getDate()-1);
 var fk=fri.getFullYear()+"-"+String(fri.getMonth()+1).padStart(2,"0")+"-"+String(fri.getDate()).padStart(2,"0");return[fk,wk[0],wk[1]]}
 function pval(f,key){return key==="each"?f.b:f.mk[key]}
-function wkAcca(pre,key,name){
+function wkAcca(pre,key,name,maxP){
 var days=wkDays(),MIN=67,CAP=4,per={},legs=[];
-ALL.filter(function(f){var v=pval(f,key);return v!=null&&v>=MIN&&days.indexOf(dkey(f.kickoff))>=0}).sort(function(a,b){return pval(b,key)-pval(a,key)}).forEach(function(f){
+ALL.filter(function(f){var v=pval(f,key);return v!=null&&v>=MIN&&(!maxP||v<=maxP)&&days.indexOf(dkey(f.kickoff))>=0}).sort(function(a,b){return pval(b,key)-pval(a,key)}).forEach(function(f){
  if(legs.length>=20)return;var id=f.lg.id;if((per[id]||0)>=CAP)return;per[id]=(per[id]||0)+1;legs.push(f)});
 var byP=legs.slice(),rank={};byP.forEach(function(f,i){rank[f.k]=i+1});
 var byKo=legs.slice().sort(function(a,b){return a.kickoff<b.kickoff?-1:a.kickoff>b.kickoff?1:0});
-document.getElementById(pre+"title").textContent="Weekend "+(legs.length>=2?legs.length+"-fold":"acca")+": "+name+" ("+dlabel(days[0])+" – "+dlabel(days[2])+")";
+document.getElementById(pre+"title").textContent="Weekend "+(maxP?"value ":"")+(legs.length>=2?legs.length+"-fold":"acca")+": "+name+" ("+dlabel(days[0])+" – "+dlabel(days[2])+")";
 var empty='<li class="empty">No weekend games at '+MIN+'% or better yet.</li>';
 document.getElementById(pre+"_ko").innerHTML=byKo.map(function(f){var v=pval(f,key);return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="kot">'+esc(f.kickoff.slice(11,16))+'<small>'+esc(dlabel(dkey(f.kickoff)).split(" ")[0])+'</small></span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small><span class="rk">#'+rank[f.k]+'</span>'+esc(lname(f.lg))+' · fair '+frac(100/v)+'</small></span><span class="pill s'+tier(v)+'">'+v+'%</span></li>'}).join("")||empty;
 document.getElementById(pre+"_p").innerHTML=byP.map(function(f,i){var v=pval(f,key);return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'</span><span class="pill s'+tier(v)+'">'+v+'%</span></li>'}).join("")||empty;
@@ -485,7 +489,7 @@ function render(){
 var fx=ALL.filter(function(f){return dkey(f.kickoff)===day});curFx=fx;
 var dl=day?dlabel(day):"today";
 var hx=fx.filter(function(f){return !f.lg.ftonly});
-hero(hx);vpick(fx);eng12();wkAcca("wkg","each","goal in each half");wkAcca("wko","o15","over 1.5 goals");
+hero(hx);vpick(fx);eng12();wkAcca("wkg","each","goal in each half");wkAcca("wkv","o15","over 1.5 goals",83);wkAcca("wko","o15","over 1.5 goals");
 document.getElementById("bothtitle").textContent="Top "+Math.min(12,hx.length)+" for "+dl+": goal in each half";acca(fx);o15acca();
 var eng=hx.filter(function(f){return f.lg.country==="England"});
 document.getElementById("eng10wrap").hidden=eng.length<10;
