@@ -267,6 +267,13 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <section class="panel byko"><h3 class="lh">Same games by kick-off</h3><ol id="topbothko"></ol></section>
 </div>
 
+<h2 id="fh15title">Best 4: over 1.5 first-half goals</h2>
+<p class="sub">The games most likely to have 2 or more goals before half-time.</p>
+<div class="twocol">
+<section class="panel"><h3 class="lh">By chance</h3><ol id="fh15"></ol></section>
+<section class="panel byko"><h3 class="lh">Same games by kick-off</h3><ol id="fh15ko"></ol></section>
+</div>
+
 <div id="eng10wrap">
 <h2 id="eng10title">Top 10 English games</h2>
 <p class="sub">Goal in each half. Only shown when there are at least 10 English games on the day.</p>
@@ -378,6 +385,14 @@ var val=function(f){return mkSel==="h1"?(f.p?f.p[0]:null):mkSel==="h2"?(f.p?f.p[
 var s=fx.filter(function(f){return val(f)!=null}).sort(function(a,b){return val(b)-val(a)}).slice(0,10);
 var cls={o15:"k2",o25:"k3",o35:"k4",btts:"k1",h1:"a",h2:"b"}[mkSel];document.getElementById("mkpanel").className="panel mk "+cls;
 document.getElementById("mklist").innerHTML=s.map(function(f,i){var v=val(f);return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+'</small></span><span class="pill s'+tier(v)+'">'+v+'%</span></li>'}).join("")||'<li class="empty">No matches on this day.</li>'}
+function fh15(hx,dl){
+hx.forEach(function(f){f.fh15=Math.round((1-pois(f.xg[0],1))*100)});
+var s=hx.slice().sort(function(a,b){return b.fh15-a.fh15}).slice(0,4);
+document.getElementById("fh15title").textContent="Best "+(s.length||4)+" for "+dl+": over 1.5 first-half goals";
+var row=function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · fair '+frac(100/f.fh15)+'</small></span><span class="pill s'+tier(f.fh15)+'">'+f.fh15+'%</span></li>'};
+document.getElementById("fh15").innerHTML=s.map(row).join("")||'<li class="empty">No matches on this day.</li>';
+var ko=s.map(function(f,i){return{f:f,r:i+1}}).sort(function(a,b){return a.f.kickoff<b.f.kickoff?-1:a.f.kickoff>b.f.kickoff?1:a.r-b.r});
+document.getElementById("fh15ko").innerHTML=ko.map(function(x){var f=x.f;return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="kot">'+esc(f.kickoff.slice(11,16))+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small><span class="rk">#'+x.r+'</span>'+esc(lname(f.lg))+'</small></span><span class="pill s'+tier(f.fh15)+'">'+f.fh15+'%</span></li>'}).join("")||'<li class="empty">No matches on this day.</li>'}
 var curFx=[];
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#mktabs button");if(!b)return;mkSel=b.dataset.m;mkTabs(curFx)});
 function o15acca(){
@@ -475,7 +490,7 @@ document.getElementById("bothtitle").textContent="Top "+Math.min(12,hx.length)+"
 var eng=hx.filter(function(f){return f.lg.country==="England"});
 document.getElementById("eng10wrap").hidden=eng.length<10;
 document.getElementById("eng10title").textContent="Top 10 English games for "+dl;
-topBoth(hx,"topboth",12);
+topBoth(hx,"topboth",12);fh15(hx,dl);
 if(eng.length>=10)topBoth(eng,"topeng",10);
 document.getElementById("mktitle").textContent="More markets: top 10 for "+dl;mkTabs(fx);
 document.getElementById("valtitle").textContent="Value picks for "+dl+": over 2.5 goals";valueList(fx);
