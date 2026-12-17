@@ -464,6 +464,199 @@ def extra_leagues(today, until, con=None, now=None):
     return out
 
 
+# ---------- cups, European competitions and internationals (ESPN's free scores feed, no key) ----------
+ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/"
+CUPS = [  # (ESPN code, name, the button it sits under on the site)
+    ("uefa.champions", "Champions League", "Europe"), ("uefa.europa", "Europa League", "Europe"),
+    ("uefa.europa.conf", "Conference League", "Europe"),
+    ("eng.fa", "FA Cup", "Cups"), ("eng.league_cup", "League Cup", "Cups"), ("eng.trophy", "EFL Trophy", "Cups"),
+    ("sco.tennents", "Scottish Cup", "Cups"), ("sco.cis", "Scottish League Cup", "Cups"),
+    ("esp.copa_del_rey", "Copa del Rey", "Cups"), ("ita.coppa_italia", "Coppa Italia", "Cups"),
+    ("ger.dfb_pokal", "DFB-Pokal", "Cups"), ("fra.coupe_de_france", "Coupe de France", "Cups"),
+    ("ned.cup", "KNVB Cup", "Cups"), ("por.taca.portugal", "Taca de Portugal", "Cups"),
+    ("uefa.nations", "Nations League", "International"),
+    ("fifa.worldq.uefa", "World Cup qualifiers (Europe)", "International"),
+    ("uefa.euroq", "Euro qualifiers", "International"), ("fifa.friendly", "Friendlies", "International"),
+    ("fifa.world", "World Cup", "International"), ("uefa.euro", "Euros", "International"),
+    ("fifa.worldq.conmebol", "World Cup qualifiers (S. America)", "International"),
+    ("conmebol.america", "Copa America", "International"), ("caf.nations", "Africa Cup of Nations", "International"),
+]
+CUP_G = 1.35  # goals per team per game, used until a team has played plenty
+CUP_K = 6
+
+
+def espn(path):
+    try:
+        text = download(ESPN + path)
+        return json.loads(text) if text else None
+    except (SystemExit, ValueError):
+        return None
+
+
+def uk_time(iso):
+    """ESPN gives UTC times like 2026-12-17T17:45Z; the site shows UK time."""
+    try:
+        d = datetime.strptime(iso.replace("Z", "")[:16], "%Y-%m-%dT%H:%M")
+    except (AttributeError, ValueError):
+        return None
+    try:
+        from datetime import timezone
+        from zoneinfo import ZoneInfo
+        return d.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/London")).replace(tzinfo=None)
+    except Exception:
+        return d
+
+
+def espn_score(c):
+    s = c.get("score")
+    if isinstance(s, dict):
+        s = s.get("value")
+    return num(s)
+
+
+def espn_sides(ev):
+    comp = (ev.get("competitions") or [{}])[0]
+    cs = comp.get("competitors") or []
+    home = next((c for c in cs if c.get("homeAway") == "home"), None)
+    away = next((c for c in cs if c.get("homeAway") == "away"), None)
+    return comp, home, away
+
+
+def espn_done(ev):
+    for st in (ev.get("status"), ((ev.get("competitions") or [{}])[0]).get("status")):
+        if ((st or {}).get("type") or {}).get("completed"):
+            return True
+    return False
+
+
+def espn_result(ev):
+    """90-minute score and half-time score worked out from the goal times. None if not finished."""
+    if not espn_done(ev):
+        return None
+    comp, home, away = espn_sides(ev)
+    if not home or not away:
+        return None
+    fh, fa = espn_score(home), espn_score(away)
+    if fh is None or fa is None:
+        return None
+    goals = [d for d in comp.get("details") or [] if d.get("scoringPlay")]
+    if not goals:
+        return (0, 0, 0, 0) if fh == fa == 0 else (None, None, fh, fa)
+    hid = (home.get("team") or {}).get("id")
+    s = [0, 0, 0, 0]  # ht home, ht away, 90 home, 90 away
+    for d in goals:
+        clock = ((d.get("clock") or {}).get("displayValue") or "").strip()
+        try:
+            base = int(clock.split("'")[0])
+        except ValueError:
+            continue
+        if base > 90 and "+" not in clock:  # extra time doesn't count for these markets
+            continue
+        side = 0 if (d.get("team") or {}).get("id") == hid else 1
+        if base <= 45:
+            s[side] += 1
+        s[2 + side] += 1
+    return tuple(s)
+
+
+def team_form(tid, national, cache, seasons):
+    """Goals scored and conceded per game in the team's recent proper games (all competitions)."""
+    if tid in cache:
+        return cache[tid]
+    events, seen = [], set()
+    for yr in seasons:
+        for ev in (espn("all/teams/%s/schedule?season=%s" % (tid, yr)) or {}).get("events") or []:
+            if ev.get("id") not in seen:
+                seen.add(ev.get("id"))
+                events.append(ev)
+    games = []
+    for ev in events:
+        slug = ((ev.get("league") or {}).get("slug") or "")
+        if "friendly" in slug and not national:
+            continue
+        if not espn_done(ev):
+            continue
+        _, h, a = espn_sides(ev)
+        if not h or not a:
+            continue
+        gh, ga = espn_score(h), espn_score(a)
+        if gh is None or ga is None:
+            continue
+        mine, other = (gh, ga) if (h.get("team") or {}).get("id") == tid else (ga, gh)
+        games.append((ev.get("date") or "", mine, other))
+    games = sorted(games, reverse=True)[:20]
+    n = len(games)
+    out = [n, sum(g[1] for g in games), sum(g[2] for g in games)]
+    cache[tid] = out
+    return out
+
+
+def cup_rate(f, col):
+    g = f[0]
+    per = f[col] / g if g else CUP_G
+    return (g * per + CUP_K * CUP_G) / (g + CUP_K)
+
+
+def cups(today, until, days, con, now, share1, season):
+    """Upcoming cup, European and international games, with results for the last few days."""
+    from datetime import timedelta
+    out, cache = [], {}  # team form is looked up once per team
+    print("Downloading cups, European and international games...")
+    for slug, name, group in CUPS:
+        try:
+            national = group == "International"
+            fixtures = {}
+            for off in range(-3, days + 1):
+                day = (now + timedelta(days=off)).strftime("%Y%m%d")
+                j = espn("%s/scoreboard?dates=%s" % (slug, day)) or {}
+                for ev in j.get("events") or []:
+                    when = uk_time(ev.get("date"))
+                    _, h, a = espn_sides(ev)
+                    if not when or not h or not a:
+                        continue
+                    hn, an = (h.get("team") or {}).get("displayName"), (a.get("team") or {}).get("displayName")
+                    if not hn or not an:
+                        continue
+                    ko = when.strftime("%Y-%m-%dT%H:%M")
+                    mid = "C%s|%s|%s" % (slug, ko[:10], hn)
+                    res = espn_result(ev)
+                    if res:
+                        con.execute("UPDATE picks SET ht_home=?, ht_away=?, ft_home=?, ft_away=? WHERE match_id=?",
+                                    (*res, mid))
+                        continue
+                    if off < 0 or ko[:10] < today or when.timestamp() > until:
+                        continue
+                    fixtures[mid] = (ko, hn, an, (h.get("team") or {}).get("id"), (a.get("team") or {}).get("id"))
+            lg = {"id": "C" + slug, "name": name, "country": group, "played": 0,
+                  "avg": [round(2 * CUP_G * share1, 2), round(2 * CUP_G * (1 - share1), 2)], "fixtures": []}
+            for mid, (ko, hn, an, hid, aid) in sorted(fixtures.items(), key=lambda x: x[1][0]):
+                yrs = [now.year, now.year - 1] if national else [season]
+                fh, fa = team_form(hid, national, cache, yrs), team_form(aid, national, cache, yrs)
+                th = cup_rate(fh, 1) * cup_rate(fa, 2) / CUP_G
+                ta = cup_rate(fa, 1) * cup_rate(fh, 2) / CUP_G
+                tot = th + ta
+                xg = [round(tot * share1, 2), round(tot * (1 - share1), 2)]
+                p = [round((1 - math.exp(-x)) * 100) for x in xg]
+
+                def st(f):
+                    if not f[0]:
+                        return [0, None, None, None, None]
+                    s_, c_ = f[1] / f[0], f[2] / f[0]
+                    return [f[0], round(s_ * share1, 2), round(c_ * share1, 2),
+                            round(s_ * (1 - share1), 2), round(c_ * (1 - share1), 2)]
+                save_pick(con, mid, group + " · " + name, ko, hn, an,
+                          market_chances(xg, [round(th, 3), round(ta, 3)]), now)
+                lg["fixtures"].append({"kickoff": ko, "home": hn, "away": an, "xg": xg, "p": p,
+                                       "tg": [round(th, 3), round(ta, 3)], "st": [st(fh), st(fa)],
+                                       "o25": None, "games": [fh[0], fa[0]], "est": True})
+            if lg["fixtures"]:
+                out.append(lg)
+            print("%s %s: %d upcoming games" % (group, name, len(lg["fixtures"])))
+        except Exception as e:  # never let one competition break the site
+            print("%s %s: skipped (%s)" % (group, name, e))
+    return out
+
+
 def main():
     season, days = load_settings()
     code_season = "%02d%02d" % (season % 100, (season + 1) % 100)  # 2026 -> 2627
@@ -533,7 +726,7 @@ def main():
                    ht_away=(SELECT ht_away FROM matches m WHERE m.id=picks.match_id),
                    ft_home=(SELECT ft_home FROM matches m WHERE m.id=picks.match_id),
                    ft_away=(SELECT ft_away FROM matches m WHERE m.id=picks.match_id)
-                   WHERE match_id NOT LIKE 'X%'""")
+                   WHERE match_id NOT LIKE 'X%' AND match_id NOT LIKE 'C%'""")
     names = {c: co + " · " + n for c, n, co in LEAGUES}
     for c, label in names.items():
         con.execute("UPDATE picks SET league=? WHERE league=?", (label, c))
@@ -543,6 +736,14 @@ def main():
         con.commit()
     except Exception as e:
         print("Extra leagues skipped (%s)" % e)
+    try:
+        h1 = sum(l["avg"][0] * l["played"] for l in site["leagues"] if not l.get("ftonly") and l["played"])
+        h2 = sum(l["avg"][1] * l["played"] for l in site["leagues"] if not l.get("ftonly") and l["played"])
+        share1 = h1 / (h1 + h2) if h1 + h2 else 0.44  # share of goals that come in the first half
+        site["leagues"] += cups(today, until, days, con, now, share1, season)
+        con.commit()
+    except Exception as e:
+        print("Cups skipped (%s)" % e)
     try:
         site["history"] = history(con, today)
     except Exception as e:
