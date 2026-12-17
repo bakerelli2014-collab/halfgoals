@@ -488,12 +488,25 @@ CUP_G = 1.35  # goals per team per game, used until a team has played plenty
 CUP_K = 6
 
 
+ESPN_DAYS = 8  # how far ahead to look on ESPN (keeps the number of requests down)
+
+
 def espn(path):
-    try:
-        text = download(ESPN + path)
-        return json.loads(text) if text else None
-    except (SystemExit, ValueError):
-        return None
+    """ESPN's feed, politely: a short pause between requests and a few retries if it's busy."""
+    import time
+    for wait in (0, 3, 8, 20):
+        if wait:
+            time.sleep(wait)
+        time.sleep(0.25)
+        try:
+            text = download(ESPN + path)
+            if text is None:
+                return None  # 404: nothing there
+            return json.loads(text)
+        except (SystemExit, ValueError):
+            continue
+    print("  (ESPN didn't answer: %s)" % path)
+    return None
 
 
 def uk_time(iso):
@@ -609,7 +622,7 @@ def cups(today, until, days, con, now, share1, season):
         try:
             national = group == "International"
             fixtures, o25s = {}, {}
-            for off in range(-3, days + 1):
+            for off in range(-3, min(days, ESPN_DAYS) + 1):
                 day = (now + timedelta(days=off)).strftime("%Y%m%d")
                 j = espn("%s/scoreboard?dates=%s" % (slug, day)) or {}
                 for ev in j.get("events") or []:
@@ -760,7 +773,7 @@ def espn_league_fixtures(con, season, days, now):
             if not fd:
                 continue
             evs = []
-            for off in range(0, days + 1):
+            for off in range(0, min(days, ESPN_DAYS) + 1):
                 j = espn("%s/scoreboard?dates=%s" % (slug, (now + timedelta(days=off)).strftime("%Y%m%d"))) or {}
                 evs += j.get("events") or []
             teams = {}
