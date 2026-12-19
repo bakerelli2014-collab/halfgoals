@@ -787,7 +787,7 @@ def espn_league_fixtures(con, season, days, now):
             if not fd:
                 continue
             evs = []
-            for off in range(0, min(days, ESPN_DAYS) + 1):
+            for off in range(-3, min(days, ESPN_DAYS) + 1):  # last 3 days too, for quick results
                 j = espn("%s/scoreboard?dates=%s" % (slug, (now + timedelta(days=off)).strftime("%Y%m%d"))) or {}
                 evs += j.get("events") or []
             teams = {}
@@ -800,6 +800,13 @@ def espn_league_fixtures(con, season, days, now):
             n = 0
             for ev in evs:
                 if espn_done(ev):
+                    # finished: fill in the result for our saved pick now, instead of waiting
+                    # days for football-data (which replaces it later when it catches up)
+                    res, when = espn_result(ev), uk_time(ev.get("date"))
+                    hn = names.get(((espn_sides(ev)[1] or {}).get("team") or {}).get("displayName"))
+                    if res and when and hn:
+                        con.execute("UPDATE picks SET ht_home=?, ht_away=?, ft_home=?, ft_away=? WHERE match_id=?",
+                                    (*res, "%s|%s|%s" % (code, when.strftime("%Y-%m-%d"), hn)))
                     continue
                 when = uk_time(ev.get("date"))
                 _, h, a = espn_sides(ev)
@@ -898,7 +905,8 @@ def main():
                    ht_away=(SELECT ht_away FROM matches m WHERE m.id=picks.match_id),
                    ft_home=(SELECT ft_home FROM matches m WHERE m.id=picks.match_id),
                    ft_away=(SELECT ft_away FROM matches m WHERE m.id=picks.match_id)
-                   WHERE match_id NOT LIKE 'X%' AND match_id NOT LIKE 'C%'""")
+                   WHERE match_id NOT LIKE 'X%' AND match_id NOT LIKE 'C%'
+                   AND EXISTS (SELECT 1 FROM matches m WHERE m.id=picks.match_id AND m.ft_home IS NOT NULL)""")
     names = {c: co + " · " + n for c, n, co in LEAGUES}
     for c, label in names.items():
         con.execute("UPDATE picks SET league=? WHERE league=?", (label, c))
