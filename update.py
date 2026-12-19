@@ -219,6 +219,21 @@ def team_stats(con, code, season):
     return s, [max(v, 0.05) for v in avg], n
 
 
+def half_fix(con, code, season, avg):
+    """How much more (or less) often each half has a goal in this league than the basic maths says.
+    Returns a boost to add to each half's expected goals. Small samples are pulled towards no change."""
+    res = con.execute("""SELECT ht_home + ht_away, ft_home + ft_away - ht_home - ht_away FROM matches
+                         WHERE league=? AND season=? AND ft_home IS NOT NULL AND ht_home IS NOT NULL""",
+                      (code, season)).fetchall()
+    n, out = len(res), []
+    for half in (0, 1):
+        pois0 = math.exp(-2 * avg[half])  # chance of a goalless half the basic way
+        real0 = sum(1 for r in res if r[half] == 0) / n if n else pois0
+        k = ((n * real0 + 100 * pois0) / (n + 100)) / pois0
+        out.append(-math.log(max(k, 0.5)))
+    return out
+
+
 def expected(s, avg, home, away):
     out = []
     for half in (0, 1):
@@ -317,6 +332,31 @@ def landed(key, r):
     return (fh + fa) >= {"o15": 2, "o25": 3, "o35": 4}[key]
 
 
+def mixed_acca(fx):
+    """Value 8-fold: legs at 7/10 or bigger (58% or less), taken in turn from goal each half, over 2.5 and BTTS; one per match, max 2 per league."""
+    val = lambda r, k: r["p_each"] if k == "each" else r[k]
+    lists = [sorted([r for r in fx if val(r, k) is not None and val(r, k) <= 58], key=lambda r: -val(r, k)) for k in ("each", "o25", "btts")]
+    keys, idx, used, per, legs = ("each", "o25", "btts"), [0, 0, 0], set(), {}, []
+    while len(legs) < 8:
+        added = False
+        for i in range(3):
+            if len(legs) >= 8:
+                break
+            while idx[i] < len(lists[i]):
+                r = lists[i][idx[i]]
+                idx[i] += 1
+                if r["match_id"] in used or per.get(r["league"], 0) >= 2:
+                    continue
+                used.add(r["match_id"])
+                per[r["league"]] = per.get(r["league"], 0) + 1
+                legs.append((r, keys[i]))
+                added = True
+                break
+        if not added:
+            break
+    return sorted(legs, key=lambda x: -val(x[0], x[1]))
+
+
 def history(con, today, days=7):
     """How each day's lists did, for the last few days that have results."""
     con.row_factory = sqlite3.Row
@@ -341,13 +381,7 @@ def history(con, today, days=7):
         lists = []
         each = sorted([r for r in fx if r["p_each"] is not None], key=lambda r: -r["p_each"])[:12]
         lists.append({"id": "each", "name": "Goal in each half top %d" % len(each), "legs": [leg(r, "each") for r in each]})
-        best = []
-        for r in fx:
-            c = [(r["p_each"] if k == "each" else r[k], k) for k, _ in MARKETS if (r["p_each"] if k == "each" else r[k]) is not None]
-            if c:
-                best.append((max(c), r))
-        best.sort(key=lambda x: -x[0][0])
-        acca = [leg(r, c[1]) for c, r in best[:8]]
+        acca = [leg(r, k) for r, k in mixed_acca(fx)]
         if any(r["o15"] is not None for r in fx):  # days before the other markets existed have no acca
             lists.append({"id": "acca", "name": "%d-fold acca" % len(acca), "acca": True, "legs": acca})
         o15 = sorted([r for r in fx if r["o15"] is not None and r["o15"] <= 80], key=lambda r: -r["o15"])[:15]
@@ -872,6 +906,7 @@ def main():
     site = {"updated": now.strftime("%a %d %b %Y, %H:%M"), "season": season, "leagues": []}
     for code, name, country in LEAGUES:
         s, avg, played = team_stats(con, code, season)
+        fix = half_fix(con, code, season, avg)
         lg = {"id": code, "name": name, "country": country, "played": played,
               "avg": [round(avg[0] * 2, 2), round(avg[1] * 2, 2)], "fixtures": []}
         for mid, ko, h, a in con.execute(
@@ -881,6 +916,7 @@ def main():
             if datetime.strptime(ko, "%Y-%m-%dT%H:%M").timestamp() > until:
                 continue
             e, tg = expected(s, avg, h, a)
+            e = [max(0.05, x + fix[i]) for i, x in enumerate(e)]
             p = [round((1 - math.exp(-x)) * 100) for x in e]
             con.execute("INSERT OR REPLACE INTO predictions VALUES (?,?,?,?,?,?)",
                         (mid, e[0], e[1], p[0], p[1], now.isoformat()))
