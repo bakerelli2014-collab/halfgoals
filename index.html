@@ -38,12 +38,12 @@ h1,h1 span{color:#8FD8FF}
 .tag{margin:8px 0 4px;color:#FFD93B;font-weight:700}
 .updated{font-size:13px;color:#FFEFA6;font-weight:600;margin:0 0 14px}
 .daybar{position:sticky;top:0;z-index:5;background:#0A5E33;box-shadow:0 2px 10px rgba(0,0,0,.18)}
-.days{display:flex;gap:8px;overflow-x:auto;padding:10px 0}
+.days{display:flex;gap:8px;overflow-x:auto;padding:8px 0 10px}
 .days button{flex:none;font:700 15px Barlow,sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
 .days button[aria-pressed="true"]{background:#fff;color:var(--pitch);border-color:#fff}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
-main{padding:20px 0 56px}
+main.wrap{padding-top:16px;padding-bottom:56px}
 h2{font:800 28px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:30px 0 4px}
 .sub{color:var(--muted);margin:0 0 12px;font-size:14.5px}
 
@@ -216,6 +216,21 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 .tabs button[aria-pressed="true"]{background:var(--pitch);border-color:var(--pitch);color:#fff}
 #eng12 li{grid-template-columns:58px 1fr auto!important}
 .lim{font:700 12px Barlow,sans-serif;color:var(--muted)}
+[hidden]{display:none!important}
+.maintabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.maintabs button{flex:none;font:800 19px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;color:#D5EEDD;background:none;border:0;border-bottom:4px solid transparent;padding:14px 12px 10px;cursor:pointer}
+.maintabs button[aria-current="page"]{color:#FFD93B;border-bottom-color:#FFD93B}
+.maintabs button:focus-visible{outline-offset:-3px}
+@media (min-width:820px){.maintabs button{padding:14px 16px 10px}}
+@media (max-width:819px){.maintabs,.days{scrollbar-width:none}.maintabs::-webkit-scrollbar,.days::-webkit-scrollbar{display:none}}
+#subs{margin:0}.view h2{margin-top:18px}
+.valp{border-color:#2F6FE4}.valp h3.lh{color:#1E4FB0}
+.panel .sub{margin:0 0 4px}
+.m .vs{font-weight:500;color:var(--muted)}
+.drop{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:12px 16px;margin-top:16px;font-size:16px;color:var(--ink)}
+.drop summary,.how summary{font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--pitch)}
+.drop ol li{grid-template-columns:34px 1fr auto}
+details.how{font-size:15px}
 </style>
 </head>
 <body>
@@ -224,41 +239,29 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <div class="wrap">
 <div class="brand"><div class="ball" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#0F1F15" stroke-width="2"/><polygon points="16,9 22,13.5 19.8,20.5 12.2,20.5 10,13.5" fill="#0F1F15"/><path d="M16 9V2.5M22 13.5l6-2M19.8 20.5l4 5.5M12.2 20.5l-4 5.5M10 13.5l-6-2" stroke="#0F1F15" stroke-width="1.6"/></svg></div>
 <h1>Goals, Goals <span>&amp; More Goals</span></h1></div>
-<p class="tag">Goal in each half, both teams to score and over goals, across 38 leagues.</p>
-<div class="topbar"><p class="updated" id="updated"></p><button class="resbtn" id="resbtn" type="button">📊 How the picks did</button></div>
+<p class="tag">Goal in each half, take the lead, both teams to score and over goals.</p>
+<div class="topbar"><p class="updated" id="updated"></p></div>
 </div></div>
-<div class="daybar"><div class="wrap"><div class="days" id="days" role="group" aria-label="Choose a day"></div></div></div>
 </header>
+<div class="daybar"><div class="wrap"><nav class="maintabs" id="maintabs" aria-label="Sections"></nav><div class="days" id="days" role="group" aria-label="Choose a day"></div></div></div>
 
 <main class="wrap">
 <div id="note"></div>
 
-<section class="hero" id="hero" hidden></section>
-<div id="vpick"></div>
-
+<div class="chips sm" id="subs" role="group" aria-label="Choose a list"></div>
+<div class="view" data-v="each/eng" hidden>
 <h2 id="engtitle">English 12-fold: goal in each half</h2>
 <p class="sub">Your weekend main bet: the 12 English games most likely to have a goal in each half, in kick-off order. Premier League down to the National League.</p>
 <div class="tabs" id="engtabs" role="group" aria-label="Choose Saturday or Sunday"></div>
 <div class="panel acca"><ol id="eng12"></ol><div class="accasum" id="eng12sum"></div></div>
-
+</div>
+<div class="view" data-v="each/wkg" hidden>
 <h2 id="wkgtitle">Weekend 20-fold: goal in each half</h2>
 <p class="sub">Friday to Sunday. Only games at 67% or better, and no more than 4 from any one league.</p>
 <div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wkg_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wkg_p"></ol></section></div><div class="accasum" id="wkg_sum"></div></div>
-
-<h2 id="wkvtitle">Weekend value 20-fold: over 1.5 goals</h2>
-<p class="sub">Friday to Sunday. Every leg is about 1/5 or longer at the bookies (worked out from their over 2.5 prices, so check William Hill's actual price), so the legs should count for the acca bonus. Games with no bookie odds yet are left out. Only games at 67% or better, max 4 per league.</p>
-<div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wkv_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wkv_p"></ol></section></div><div class="accasum" id="wkv_sum"></div></div>
-
-<h2 id="accatitle">The 8-fold accumulator</h2>
-<p class="sub">Value 8-fold: a mix of goal in each half, over 2.5 and both teams to score. Every leg is 7/10 or bigger, so the acca pays a proper price. One bet per match, max 2 per league.</p>
-<div class="panel acca"><ol id="acca"></ol><div class="accasum" id="accasum"></div></div>
-
-<h2 id="o15title">Over 1.5 goals 15-fold</h2>
-<p class="sub">The 15 matches most likely to have 2 or more goals, with our fair odds for each and for the whole acca.</p>
-<div class="chips" id="o15opts" role="group" aria-label="Over 1.5 acca options"></div>
-<div class="panel acca"><ol id="o15acca"></ol><div class="accasum" id="o15sum"></div></div>
-<div class="note" style="margin-top:12px"><b>Tip: use William Hill for this one.</b> They add a bonus on accas where every leg is 1/5 or longer. Legs marked <b>short</b> are likely to be priced shorter than 1/5, so they might not count. Check <a href="https://sports.williamhill.com/betting/en-gb/football" target="_blank" rel="noopener">William Hill's current terms</a> before you bet.</div>
-
+</div>
+<div class="view" data-v="each/top" hidden>
+<section class="hero" id="hero" hidden></section>
 <h2 id="bothtitle">Top 12: goal in each half</h2>
 <p class="sub">Chance of at least one goal in the first half <b>and</b> at least one in the second. <b>Tap any game</b> to see why.</p>
 <div class="key"><span><i style="background:var(--strong)"></i>70% and over</span><span><i style="background:var(--mid)"></i>55–69%</span><span><i style="background:var(--low)"></i>Under 55%</span></div>
@@ -266,43 +269,84 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 <section class="panel"><h3 class="lh">By chance</h3><ol id="topboth"></ol></section>
 <section class="panel byko"><h3 class="lh">Same games by kick-off</h3><ol id="topbothko"></ol></section>
 </div>
-
+</div>
+<div class="view" data-v="each/e10" hidden>
+<div id="eng10wrap">
+<h2 id="eng10title">Top 10 English games</h2>
+<p class="sub">Goal in each half. Only shown when there are at least 10 English games on the day.</p>
+<div class="panel"><ol id="topeng"></ol></div>
+</div>
+<p class="empty" id="eng10none">Needs at least 10 English games on the day. Try another day.</p>
+</div>
+<div class="view" data-v="each/fh" hidden>
 <h2 id="fh15title">Best 4: over 1.5 first-half goals</h2>
 <p class="sub">The games most likely to have 2 or more goals before half-time.</p>
 <div class="twocol">
 <section class="panel"><h3 class="lh">By chance</h3><ol id="fh15"></ol></section>
 <section class="panel byko"><h3 class="lh">Same games by kick-off</h3><ol id="fh15ko"></ol></section>
 </div>
-
-<div id="eng10wrap">
-<h2 id="eng10title">Top 10 English games</h2>
-<p class="sub">Goal in each half. Only shown when there are at least 10 English games on the day.</p>
-<div class="panel"><ol id="topeng"></ol></div>
 </div>
-
+<div class="view" data-v="lead" hidden>
+<h2 id="leadtitle">Teams to take the lead</h2>
+<p class="sub">For the "one goal up" market: your team only has to go a goal ahead at any point, whatever the final score. Max 4 per league. <b>Tap any game</b> to see why.</p>
+<div class="twocol">
+<section class="panel acca"><h3 class="lh" id="leadh">Most likely 10-fold</h3><p class="sub">The teams most likely to go a goal up.</p><ol id="lead"></ol><div class="accasum" id="leadsum"></div></section>
+<section class="panel acca valp"><h3 class="lh" id="leadvh">Value 10-fold</h3><p class="sub">Most likely again, but every leg is about 1/2 or bigger.</p><ol id="leadv"></ol><div class="accasum" id="leadvsum"></div></section>
+</div>
+<p class="small" style="margin-top:10px">There's no free feed of bookies' "one goal up" prices, so the ones here are estimates worked out from their match odds. Check the real price before you bet. Only some bookies offer this market.</p>
+</div>
+<div class="view" data-v="o15/15" hidden>
+<h2 id="o15title">Over 1.5 goals 15-fold</h2>
+<p class="sub">The 15 matches most likely to have 2 or more goals, with our fair odds for each and for the whole acca.</p>
+<div class="chips" id="o15opts" role="group" aria-label="Over 1.5 acca options"></div>
+<div class="panel acca"><ol id="o15acca"></ol><div class="accasum" id="o15sum"></div></div>
+<div class="note" style="margin-top:12px"><b>Tip: use William Hill for this one.</b> They add a bonus on accas where every leg is 1/5 or longer. Legs marked <b>short</b> are likely to be priced shorter than 1/5, so they might not count. Check <a href="https://sports.williamhill.com/betting/en-gb/football" target="_blank" rel="noopener">William Hill's current terms</a> before you bet.</div>
+</div>
+<div class="view" data-v="o15/wkv" hidden>
+<h2 id="wkvtitle">Weekend value 20-fold: over 1.5 goals</h2>
+<p class="sub">Friday to Sunday. Every leg is about 1/5 or longer at the bookies (worked out from their over 2.5 prices, so check William Hill's actual price), so the legs should count for the acca bonus. Games with no bookie odds yet are left out. Only games at 67% or better, max 4 per league.</p>
+<div class="panel acca"><div class="wk2"><section class="byko"><h3 class="lh">In kick-off order</h3><ol id="wkv_ko"></ol></section><section class="byp"><h3 class="lh">By chance</h3><ol id="wkv_p"></ol></section></div><div class="accasum" id="wkv_sum"></div></div>
+</div>
+<div class="view" data-v="more/mk" hidden>
 <h2 id="mktitle">More markets: top 10</h2>
 <p class="sub">Pick a market.</p>
 <div class="tabs" id="mktabs" role="group" aria-label="Choose a market"></div>
 <div class="panel mk" id="mkpanel"><ol id="mklist"></ol></div>
-
+<details class="drop" id="cordrop"><summary>🚩 Corners: 10 or more</summary>
+<p class="sub">The top 10 games on the day for 10+ corners. English and big leagues only.</p><ol id="corners"></ol></details>
+</div>
+<div class="view" data-v="more/val" hidden>
+<div id="vpick"></div>
 <h2 id="valtitle">Value picks: over 2.5 goals</h2>
 <p class="sub">Games priced at evens (2.00) or bigger where the bookies' price pays more than our chance says it should. <b>Edge</b> = how much better the price is than fair odds.</p>
 <div class="panel" id="valpanel"><ol id="value"></ol></div>
 <p class="small" style="margin-top:6px">Odds can be hours old, so check the price before you bet. A big edge can also mean our model has missed team news or injuries.</p>
-
+</div>
+<div class="view" data-v="acca" hidden>
+<h2 id="accatitle">The 8-fold accumulator</h2>
+<p class="sub">Value 8-fold: a mix of goal in each half, over 2.5 and both teams to score. Every leg is 7/10 or bigger, so the acca pays a proper price. One bet per match, max 2 per league.</p>
+<div class="panel acca"><ol id="acca"></ol><div class="accasum" id="accasum"></div></div>
+</div>
+<div class="view" data-v="all" hidden>
 <h2>All matches</h2>
 <p class="sub">Most likely first. Pick a country, then a league.</p>
 <div class="chips" id="countries" role="group" aria-label="Choose a country"></div>
 <div class="chips sm" id="leagues" role="group" aria-label="Choose a league"></div>
 <div id="list"></div>
-
-<section class="how">
-<h2>How the percentages work</h2>
+</div>
+<div class="view" data-v="res" hidden>
+<h2>How the picks did</h2>
+<p class="sub">Each list as it stood before kick-off, checked against the final scores.</p>
+<div id="hist"></div>
+</div>
+<details class="how">
+<summary>How the percentages work</summary>
 <p>For each team we use how many goals they score and concede per game in each half this season. We combine the home team’s attack with the away team’s defence (and the reverse), compare that with the league average for that half, and add the two to get the expected goals in the half.</p>
 <p>The chance of at least one goal is 1 − e<sup>−expected goals</sup>. Goal in each half is the first-half chance multiplied by the second-half chance. Teams with few games played are pulled towards the league average so early-season numbers don’t swing wildly.</p>
 <p>Both teams to score and the over-goals markets use each team’s expected goals for the whole match (both halves added together). Both teams to score is the chance the home side scores times the chance the away side scores. Over 1.5, 2.5 and 3.5 come from the chance of 0, 1, 2 or 3 goals in total, worked out the same way.</p>
-<p class="small">Data: football-data.co.uk. These are statistical estimates, not guarantees, and not betting advice. If you gamble, do it responsibly and stay within your limits.</p>
-</section>
+<p>To take the lead is the chance a team is a goal ahead at any point. We use each team’s expected goals plus home advantage, then average that with what the bookies’ match odds say when there are odds. Corners use how many each team wins and concedes per game.</p>
+<p class="small">Data: football-data.co.uk and ESPN. These are statistical estimates, not guarantees, and not betting advice. If you gamble, do it responsibly and stay within your limits.</p>
+</details>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgt"><div id="dlgbody"></div></dialog>
@@ -403,6 +447,42 @@ var row=function(f,i){return '<li class="go" tabindex="0" role="button" data-k="
 document.getElementById("fh15").innerHTML=s.map(row).join("")||'<li class="empty">No matches on this day.</li>';
 var ko=s.map(function(f,i){return{f:f,r:i+1}}).sort(function(a,b){return a.f.kickoff<b.f.kickoff?-1:a.f.kickoff>b.f.kickoff?1:a.r-b.r});
 document.getElementById("fh15ko").innerHTML=ko.map(function(x){var f=x.f;return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="kot">'+esc(f.kickoff.slice(11,16))+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small><span class="rk">#'+x.r+'</span>'+esc(lname(f.lg))+'</small></span><span class="pill s'+tier(f.fh15)+'">'+f.fh15+'%</span></li>'}).join("")||'<li class="empty">No matches on this day.</li>'}
+function leadRows(fx,value){
+// one team per match, max 4 per league, most likely first (update.py uses the same rules for the results)
+var sides=[],used={},per={},out=[];
+fx.forEach(function(f){if(!f.ld)return;[0,1].forEach(function(s){var pr=f.ld[2+s];if(value&&(pr==null||pr<1.5))return;sides.push({f:f,s:s,p:f.ld[s],price:pr})})});
+sides.sort(function(a,b){return b.p-a.p||(a.f.kickoff<b.f.kickoff?-1:a.f.kickoff>b.f.kickoff?1:a.f.home<b.f.home?-1:1)});
+sides.forEach(function(x){var id=x.f.lg.id;if(out.length>=10||used[x.f.k]||(per[id]||0)>=4)return;used[x.f.k]=1;per[id]=(per[id]||0)+1;out.push(x)});
+return out}
+function leadList(fx,id,value){
+var legs=leadRows(fx,value),ready=fx.some(function(f){return f.ld}),n=legs.length;
+document.getElementById(id+"h").textContent=(value?"Value ":"Most likely ")+(n>=2?n:10)+"-fold";
+document.getElementById(id).innerHTML=legs.map(function(x,i){var f=x.f;return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(x.s?f.away:f.home)+' <span class="vs">'+(x.s?"away to "+esc(f.home):"at home to "+esc(f.away))+'</span><small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · '+(x.price?"bookies about "+frac(x.price):"fair "+frac(100/x.p))+'</small></span><span class="pill s'+tier(x.p)+'">'+x.p+'%</span></li>'}).join("")||'<li class="empty">'+(!fx.length?"No matches on this day.":!ready?"These picks appear after the next update.":value?"No bookies’ odds at 1/2 or bigger for this day yet. They usually appear a day or two before kick-off.":"No matches on this day.")+'</li>';
+var sum=document.getElementById(id+"sum");if(n<2){sum.innerHTML="";return}
+var all=legs.reduce(function(a,x){return a*x.p/100},1),pc=all*100,priced=legs.every(function(x){return x.price}),odds=legs.reduce(function(a,x){return a*(x.price||100/x.p)},1);
+sum.innerHTML='<span>Chance all '+n+' come in<b>'+(pc<0.1?"under 0.1":pc<1?pc.toFixed(2):pc.toFixed(1))+'%</b></span><span>'+(priced?"Bookies’ acca odds, about":"Acca odds, roughly")+'<b>'+(odds-1).toFixed(odds<11?1:0)+'/1</b></span>'+(n<10?'<span class="n">Only '+n+' suitable matches'+(value?' with odds':'')+' on this day so far, so it’s a '+n+'-fold.</span>':'')}
+function cornerList(fx){
+var s=fx.filter(function(f){return f.cor}).sort(function(a,b){return b.cor[0]-a.cor[0]||b.cor[1]-a.cor[1]}).slice(0,10);
+document.getElementById("corners").innerHTML=s.map(function(f,i){return '<li class="go" tabindex="0" role="button" data-k="'+f.k+'"><span class="rank">'+(i+1)+'</span><span class="m">'+esc(f.home)+' v '+esc(f.away)+'<small>'+esc(lname(f.lg))+' · '+esc(f.kickoff.slice(11,16))+' · expect about '+f.cor[1].toFixed(1)+'</small></span><span class="pill s'+tier(f.cor[0])+'">'+f.cor[0]+'%</span></li>'}).join("")||'<li class="empty">No games with corner figures on this day.</li>'}
+// tabs: [id, label, [[sub id, label], ...]]
+var TABS=[["each","Each half",[["eng","English 12-fold"],["wkg","Weekend 20-fold"],["top","Top 12"],["e10","English top 10"],["fh","First-half goals"]]],
+["lead","Take the lead"],["o15","Over 1.5",[["15","15-fold"],["wkv","Weekend value 20-fold"]]],
+["more","More markets",[["mk","Top 10s and corners"],["val","Over 2.5 value"]]],["acca","Value 8-fold"],["all","All matches"],["res","Results"]];
+var tab="each",subSel={each:"eng",o15:"15",more:"mk"};
+function showTab(){
+var t=TABS.filter(function(x){return x[0]===tab})[0],cur=tab+(t[2]?"/"+subSel[tab]:"");
+document.getElementById("maintabs").innerHTML=TABS.map(function(x){return '<button type="button" data-t="'+x[0]+'"'+(x[0]===tab?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join("");
+var sb=document.getElementById("subs");sb.hidden=!t[2];
+sb.innerHTML=(t[2]||[]).map(function(x){return '<button type="button" data-s="'+x[0]+'" aria-pressed="'+(x[0]===subSel[tab])+'">'+x[1]+'</button>'}).join("");
+document.querySelectorAll(".view").forEach(function(v){v.hidden=v.dataset.v!==cur});
+document.getElementById("days").hidden=tab==="res";
+if(tab==="res")drawHist()}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#maintabs button,#subs button");if(!b)return;
+var nav=document.getElementById("maintabs"),x=nav.scrollLeft;
+if(b.dataset.t)tab=b.dataset.t;else subSel[tab]=b.dataset.s;showTab();nav.scrollLeft=x;
+var on=nav.querySelector('[aria-current]');if(on.offsetLeft<nav.scrollLeft||on.offsetLeft+on.offsetWidth>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=on.offsetLeft-40;
+var again=document.querySelector(b.dataset.t?'#maintabs [aria-current]':'#subs [aria-pressed="true"]');if(again)again.focus({preventScroll:true});
+var top=document.querySelector("header").offsetHeight;if(window.scrollY>top)window.scrollTo(0,top)});
 var curFx=[];
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#mktabs button");if(!b)return;mkSel=b.dataset.m;mkTabs(curFx)});
 function o15acca(){
@@ -419,21 +499,18 @@ sum.innerHTML='<span>Chance all '+legs.length+' come in<b>'+(all*100<1?(all*100)
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#o15opts button");if(!b)return;if(b.dataset.r)o15Range=b.dataset.r;if(b.dataset.b)o15Bonus=!o15Bonus;o15acca()});
 var histSel=0;
 function drawHist(){
-var H=D.history||[],d=document.getElementById("dlg");
-var head='<div class="dh"><div class="t" id="dlgt">How the picks did</div><div class="s">Each list as it stood before kick-off, checked against the final scores.</div><button class="x" aria-label="Close" onclick="document.getElementById(\'dlg\').close()">×</button></div><div class="db">';
-if(!H.length){document.getElementById("dlgbody").innerHTML=head+'<p class="empty">No results yet.</p></div>';return}
+var H=(D&&D.history)||[],box=document.getElementById("hist");
+if(!H.length){box.innerHTML='<p class="empty">No results yet.</p>';return}
 if(histSel>=H.length)histSel=0;var h=H[histSel];
-var MN={each:"Goal each half",btts:"Both teams score",o15:"Over 1.5",o25:"Over 2.5",o35:"Over 3.5"};
-document.getElementById("dlgbody").innerHTML=head+'<div class="chips sm" id="histdays" role="group" aria-label="Choose a results day">'+H.map(function(x,i){return '<button data-h="'+i+'" aria-pressed="'+(i===histSel)+'">'+esc(dlabel(x.day))+'</button>'}).join("")+'</div><div class="hl" style="grid-template-columns:1fr">'+h.lists.map(function(l){
+var MN={lead:"To take the lead",c10:"10+ corners",each:"Goal each half",btts:"Both teams score",o15:"Over 1.5",o25:"Over 2.5",o35:"Over 3.5"};
+box.innerHTML='<div class="chips sm" id="histdays" role="group" aria-label="Choose a results day">'+H.map(function(x,i){return '<button data-h="'+i+'" aria-pressed="'+(i===histSel)+'">'+esc(dlabel(x.day))+'</button>'}).join("")+'</div><div class="hl">'+h.lists.map(function(l){
  var done=l.legs.filter(function(g){return g.won!==null}),won=done.filter(function(g){return g.won}).length,wait=l.legs.length-done.length;
  var cls,txt;
  if(l.acca){if(done.length&&won<done.length){cls="bad";txt="Lost"}else if(wait){cls="mid";txt=won+"/"+l.legs.length}else{cls="good";txt="Landed!"}}
  else{var r=done.length?won/done.length:0;cls=!done.length?"mid":r>=.7?"good":r>=.5?"mid":"bad";txt=won+"/"+done.length}
  var sub=(l.acca?won+" of "+l.legs.length+" legs won":done.length?Math.round(won/done.length*100)+"% came in":"Waiting for results")+(wait?" · "+wait+" result"+(wait>1?"s":"")+" not in yet":"");
  return '<details><summary><span>'+esc(l.name)+'<small>'+esc(sub)+'</small></span><span class="sc '+cls+'">'+esc(txt)+'</span></summary><ul>'+l.legs.map(function(g){
-  return '<li><span class="tick '+(g.won===null?"w":g.won?"y":"n")+'">'+(g.won===null?"…":g.won?"✓":"✗")+'</span><span>'+esc(g.home)+' v '+esc(g.away)+'<small>'+(l.id==="acca"?esc(MN[g.m])+' · ':'')+esc(g.p)+'% · '+esc(g.league)+'</small></span><span class="res">'+esc(g.score||"–")+'</span></li>'}).join("")+'</ul></details>'}).join("")+'</div></div>'}
-function openHist(){drawHist();var d=document.getElementById("dlg");if(!d.open){if(d.showModal)d.showModal();else d.setAttribute("open","")}}
-document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#resbtn"))openHist()});
+  return '<li><span class="tick '+(g.won===null?"w":g.won?"y":"n")+'">'+(g.won===null?"…":g.won?"✓":"✗")+'</span><span>'+(g.team?'<b>'+esc(g.team)+'</b> · ':'')+esc(g.home)+' v '+esc(g.away)+'<small>'+(l.id==="acca"?esc(MN[g.m])+' · ':'')+esc(g.p)+'% · '+esc(g.league)+'</small></span><span class="res">'+esc(g.score||"–")+'</span></li>'}).join("")+'</ul></details>'}).join("")+'</div>'}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#histdays button");if(!b)return;histSel=+b.dataset.h;drawHist()});
 function topMarket(id,fx,key){
 var s=fx.slice().sort(function(a,b){return b.mk[key]-a.mk[key]}).slice(0,10),html="";
@@ -498,8 +575,9 @@ var hx=fx.filter(function(f){return !f.lg.ftonly});
 hero(hx);vpick(fx);eng12();wkAcca("wkg","each","goal in each half");wkAcca("wkv","o15","over 1.5 goals",83);
 document.getElementById("bothtitle").textContent="Top "+Math.min(12,hx.length)+" for "+dl+": goal in each half";acca(fx);o15acca();
 var eng=hx.filter(function(f){return f.lg.country==="England"});
-document.getElementById("eng10wrap").hidden=eng.length<10;
+document.getElementById("eng10wrap").hidden=eng.length<10;document.getElementById("eng10none").hidden=eng.length>=10;
 document.getElementById("eng10title").textContent="Top 10 English games for "+dl;
+leadList(fx,"lead",false);leadList(fx,"leadv",true);cornerList(fx);document.getElementById("leadtitle").textContent="Teams to take the lead: "+dl;
 topBoth(hx,"topboth",12);fh15(hx,dl);
 if(eng.length>=10)topBoth(eng,"topeng",10);
 document.getElementById("mktitle").textContent="More markets: top 10 for "+dl;mkTabs(fx);
@@ -528,7 +606,7 @@ function openGame(k){
 var f=ALL[k];if(!f)return;var t=tier;
 var box=function(lbl,v){return '<div class="s'+t(v)+'"><span>'+lbl+'</span><b>'+v+'%</b></div>'};
 var html='<div class="dh"><div class="t" id="dlgt">'+esc(f.home)+' v '+esc(f.away)+'</div><div class="s">'+esc(lname(f.lg))+' · '+esc(dlabel(dkey(f.kickoff)))+' '+esc(f.kickoff.slice(11,16))+' · '+esc(countdown(f.kickoff))+'</div><button class="x" aria-label="Close" onclick="document.getElementById(\'dlg\').close()">×</button></div><div class="db">'+
-'<h4>The chances</h4><div class="pg">'+(f.lg.ftonly?'':box("Goal in each half",f.b)+box("1st-half goal",f.p[0])+box("2nd-half goal",f.p[1]))+box("Both teams score",f.mk.btts)+box("Over 1.5 goals",f.mk.o15)+box("Over 2.5 goals",f.mk.o25)+box("Over 3.5 goals",f.mk.o35)+'</div>'+
+'<h4>The chances</h4><div class="pg">'+(f.lg.ftonly?'':box("Goal in each half",f.b)+box("1st-half goal",f.p[0])+box("2nd-half goal",f.p[1]))+box("Both teams score",f.mk.btts)+box("Over 1.5 goals",f.mk.o15)+box("Over 2.5 goals",f.mk.o25)+box("Over 3.5 goals",f.mk.o35)+(f.ld?box(esc(f.home)+" take the lead",f.ld[0])+box(esc(f.away)+" take the lead",f.ld[1]):'')+(f.cor?box("10+ corners",f.cor[0]):'')+'</div>'+
 '<h4>Expected goals</h4><div class="xg">'+(f.xg?'<div>1st half<b>'+f.xg[0].toFixed(2)+'</b></div><div>2nd half<b>'+f.xg[1].toFixed(2)+'</b></div>':'')+(f.tg?'<div>'+esc(f.home)+'<b>'+f.tg[0].toFixed(2)+'</b></div><div>'+esc(f.away)+'<b>'+f.tg[1].toFixed(2)+'</b></div>':'')+'</div>'+
 '<h4>Why</h4><ul class="why"><li>'+whyList(f).join("</li><li>")+'</li></ul>';
 if(f.st&&f.lg.ftonly){var r2=function(n,x){return '<tr><td>'+n+'</td><td>'+x[0]+'</td><td>'+pc(x[1])+'</td><td>'+pc(x[2])+'</td></tr>'};
@@ -541,6 +619,7 @@ html+='</div>';
 document.getElementById("dlgbody").innerHTML=html;var d=document.getElementById("dlg");if(d.showModal)d.showModal();else d.setAttribute("open","")}
 document.addEventListener("click",function(e){var d=document.getElementById("dlg");if(e.target===d){d.close();return}var g=e.target.closest&&e.target.closest(".go");if(g&&!d.contains(g))openGame(+g.dataset.k)});
 document.addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&e.target.classList&&e.target.classList.contains("go")){e.preventDefault();openGame(+e.target.dataset.k)}});
+showTab();
 if(!D){
 document.getElementById("note").innerHTML='<div class="note"><strong>No data yet.</strong> The fixtures appear after the next update.</div>';
 }else{
