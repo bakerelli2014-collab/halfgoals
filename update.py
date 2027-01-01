@@ -183,7 +183,11 @@ def db():
     have = {r[1] for r in con.execute("PRAGMA table_info(picks)")}
     for col in ("lead_h INTEGER", "lead_a INTEGER", "lead_hp REAL", "lead_ap REAL",  # chance and price to take the lead
                 "led_home INTEGER", "led_away INTEGER",                              # what happened
-                "c10 INTEGER", "corners INTEGER"):                                   # 10+ corners chance, actual corners
+                "c10 INTEGER", "corners INTEGER",
+                "o15p REAL",                                                         # bookies' over 1.5 price (estimate)
+                "up_h INTEGER", "up_a INTEGER", "pay_h INTEGER", "pay_a INTEGER",    # 2 Up: goes 2 ahead / bet pays
+                "win_hp REAL", "win_ap REAL", "g2_h INTEGER", "g2_a INTEGER",        # match odds, team scores 2+
+                "up2_home INTEGER", "up2_away INTEGER"):                                   # 10+ corners chance, actual corners
         if col.split()[0] not in have:
             con.execute("ALTER TABLE picks ADD COLUMN " + col)
     return con
@@ -350,6 +354,57 @@ def lead_info(tg, edge, o12, o25, weight=0.5):
     return [round(ph * 100), round(pa * 100)] + prices
 
 
+def team_info(tg, edge, o12, o25, weight=0.5):
+    """2 Up and team goals. up = goes two goals ahead at some point, pay = the 2 Up bet wins (goes two ahead or
+    wins the match), g2 = scores 2 or more, win = the real match odds. Same averaging with the bookies as lead_info."""
+    sets = [(tg[0] * edge, tg[1] * (2 - edge), 1.0)]
+    if o12:
+        bh, ba = bookie_goals(o12, o25, sets[0][0] + sets[0][1])
+        sets = [(*sets[0][:2], 1 - weight), (bh, ba, weight)]
+    out = {"up": [0, 0], "pay": [0, 0], "g2": [0, 0]}
+    for h, a, w in sets:
+        for s, (mine, other) in enumerate(((h, a), (a, h))):
+            x, y = pois_list(mine), pois_list(other)
+            for i, pi in enumerate(x):
+                if i < 2:  # needs two goals to go two up, but 1-0 still wins the bet
+                    out["pay"][s] += w * pi * (y[0] if i == 1 else 0)
+                    continue
+                out["g2"][s] += w * pi
+                for j, pj in enumerate(y):
+                    # goals in a random order: chance a side finishing i-j was ever two ahead
+                    up = 1.0 if i - j >= 2 else math.comb(i + j, j + 2) / math.comb(i + j, i)
+                    out["up"][s] += w * pi * pj * up
+                    out["pay"][s] += w * pi * pj * (1.0 if i > j else up)
+    out = {k: [round(v * 100) for v in vals] for k, vals in out.items()}
+    out["win"] = [o12[0], o12[2]] if o12 else None
+    return out
+
+
+def book_o15(o):
+    """Bookies' over 1.5 price worked out from their over 2.5 price (same sums as the web page)."""
+    d = (o or {}).get("b365") or (o or {}).get("avg") or (o or {}).get("ps") or (o or {}).get("dk")
+    if not d or d <= 1:
+        return None
+    want, lo, hi = min(0.97, 1 / d / 1.06), 0.05, 8.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if 1 - pois_cdf(mid, 2) < want else (lo, mid)
+    return round(1 / min(0.99, (1 - pois_cdf((lo + hi) / 2, 1)) * 1.06), 3)
+
+
+def up2_from_score(r):
+    """Did each side go two ahead? From half-time and full-time scores only: 1 yes, 0 no, None can't tell."""
+    hh, ha, fh, fa = r
+    if fh is None or fa is None:
+        return None, None
+
+    def one(f, c, hf, hc):
+        if f - c >= 2 or (hf is not None and hf - hc >= 2):
+            return 1
+        return 0 if f < 2 else None
+    return one(fh, fa, hh, ha), one(fa, fh, ha, hh)
+
+
 def lead_from_score(r):
     """Did each side go ahead? From half-time and full-time scores only: 1 yes, 0 no, None can't tell."""
     hh, ha, fh, fa = r
@@ -431,7 +486,7 @@ def market_chances(xg, tg):
     return out
 
 
-def save_pick(con, mid, league, ko, h, a, ch, now, lead=None, c10=None):
+def save_pick(con, mid, league, ko, h, a, ch, now, lead=None, c10=None, ex=None, o15p=None):
     """Keep the last prediction made before kick-off."""
     if datetime.strptime(ko, "%Y-%m-%dT%H:%M") <= now:
         return
@@ -442,6 +497,9 @@ def save_pick(con, mid, league, ko, h, a, ch, now, lead=None, c10=None):
                 (mid, league, ko, h, a, ch["each"], ch["btts"], ch["o15"], ch["o25"], ch["o35"]))
     con.execute("UPDATE picks SET lead_h=?, lead_a=?, lead_hp=?, lead_ap=?, c10=COALESCE(?, c10) WHERE match_id=?",
                 (*(lead or [None] * 4), c10, mid))
+    if ex:
+        con.execute("""UPDATE picks SET up_h=?, up_a=?, pay_h=?, pay_a=?, g2_h=?, g2_a=?, win_hp=?, win_ap=?, o15p=?
+                       WHERE match_id=?""", (*ex["up"], *ex["pay"], *ex["g2"], *(ex["win"] or [None, None]), o15p, mid))
 
 
 MARKETS = [("each", "Goal each half"), ("btts", "Both teams score"), ("o15", "Over 1.5"),
@@ -461,29 +519,91 @@ def landed(key, r):
     return (fh + fa) >= {"o15": 2, "o25": 3, "o35": 4}[key]
 
 
-def mixed_acca(fx):
-    """Value 8-fold: legs at 7/10 or bigger (58% or less), taken in turn from goal each half, over 2.5 and BTTS; one per match, max 2 per league."""
-    val = lambda r, k: r["p_each"] if k == "each" else r[k]
-    lists = [sorted([r for r in fx if val(r, k) is not None and val(r, k) <= 58], key=lambda r: -val(r, k)) for k in ("each", "o25", "btts")]
-    keys, idx, used, per, legs = ("each", "o25", "btts"), [0, 0, 0], set(), {}, []
+ACCA_KEYS = ("o25", "btts", "o35", "each")
+ACCA_LOW = {"o25": 55, "btts": 55, "o35": 45, "each": 55}  # over 3.5 is priced around evens, so it gets a lower bar
+ACCA_HIGH = 62  # about 6/10
+
+
+def acca_val(r, k):
+    return r["p_each"] if k == "each" else r[k]
+
+
+def mixed_acca(fx, day="9999"):
+    """Value 8-fold, same rules as the web page. 2 per league, 3 at most on a quiet day; one leg per match;
+    one goal-in-each-half leg (it gets no William Hill bonus) unless there's nothing better to reach eight.
+    Days before 2027 keep the rules they had then."""
+    if day < "2027-01-01":
+        return acca_try(fx, 2, ("each", "o25", "btts"), {}, 58, 8)
+    legs = []
+    for cap in (2, 3):
+        legs = acca_try(fx, cap, ACCA_KEYS, ACCA_LOW, ACCA_HIGH, 1)
+        if len(legs) == 8:
+            return legs
+    # still short? good legs first, then shorter prices, weaker legs last; still 3 per league at most
+    used, per, extra = {r["match_id"] for r, _ in legs}, {}, []
+    for r, _ in legs:
+        per[r["league"]] = per.get(r["league"], 0) + 1
+    for i, k in enumerate(ACCA_KEYS):
+        for r in fx:
+            p = acca_val(r, k)
+            if p is not None:
+                g = 1 if p > ACCA_HIGH else 2 if p < ACCA_LOW[k] else 0
+                extra.append((g, p if g == 1 else -p, r["kickoff"], r["home"], i, k, r))
+    for *_, k, r in sorted(extra, key=lambda x: x[:5]):
+        if len(legs) < 8 and r["match_id"] not in used and per.get(r["league"], 0) < 3:
+            used.add(r["match_id"])
+            per[r["league"]] = per.get(r["league"], 0) + 1
+            legs.append((r, k))
+    return sorted(legs, key=lambda x: -acca_val(*x))
+
+
+def acca_try(fx, cap, keys, low, high, max_each):
+    """Legs between low% and high%, one market at a time in turn; one per match."""
+    lists = [sorted([r for r in fx if acca_val(r, k) is not None and low.get(k, 0) <= acca_val(r, k) <= high],
+                    key=lambda r: -acca_val(r, k)) for k in keys]
+    idx, used, per, legs, each = [0] * len(keys), set(), {}, [], 0
     while len(legs) < 8:
         added = False
-        for i in range(3):
-            if len(legs) >= 8:
-                break
+        for i, k in enumerate(keys):
+            if len(legs) >= 8 or (k == "each" and each >= max_each):
+                continue
             while idx[i] < len(lists[i]):
                 r = lists[i][idx[i]]
                 idx[i] += 1
-                if r["match_id"] in used or per.get(r["league"], 0) >= 2:
+                if r["match_id"] in used or per.get(r["league"], 0) >= cap:
                     continue
                 used.add(r["match_id"])
                 per[r["league"]] = per.get(r["league"], 0) + 1
-                legs.append((r, keys[i]))
+                legs.append((r, k))
+                each += k == "each"
                 added = True
                 break
         if not added:
             break
-    return sorted(legs, key=lambda x: -val(x[0], x[1]))
+    return sorted(legs, key=lambda x: -acca_val(*x))
+
+
+def team_acca(fx, kind):
+    """2 Up ("up") or team goals ("g2"): 8 teams, one per match, max 3 per league. 2 Up legs need match odds of 1/2
+    or bigger that beat our chance of the bet paying out."""
+    sides = []
+    for r in fx:
+        for s, side in enumerate(("h", "a")):
+            p = r["%s_%s" % (kind, side)]
+            if p is None:
+                continue
+            if kind == "up":
+                price = r["win_%sp" % side]
+                if not price or price < 1.5 or price * r["pay_" + side] <= 100:
+                    continue
+            sides.append((r, s, p))
+    out, used, per = [], set(), {}
+    for r, s, p in sorted(sides, key=lambda x: (-x[2], x[0]["kickoff"], x[0]["home"])):
+        if len(out) < 8 and r["match_id"] not in used and per.get(r["league"], 0) < 3:
+            used.add(r["match_id"])
+            per[r["league"]] = per.get(r["league"], 0) + 1
+            out.append((r, s, p))
+    return out
 
 
 def lead_acca(fx, value):
@@ -533,10 +653,10 @@ def history(con, today, days=31):
         lists = []
         each = sorted([r for r in fx if r["p_each"] is not None], key=lambda r: -r["p_each"])[:12]
         lists.append({"id": "each", "name": "Goal in each half top %d" % len(each), "legs": [leg(r, "each") for r in each]})
-        acca = [leg(r, k) for r, k in mixed_acca(fx)]
+        acca = [leg(r, k) for r, k in mixed_acca(fx, d)]
         if any(r["o15"] is not None for r in fx):  # days before the other markets existed have no acca
             lists.append({"id": "acca", "name": "%d-fold acca" % len(acca), "acca": True, "legs": acca})
-        o15 = sorted([r for r in fx if r["o15"] is not None and r["o15"] <= 80], key=lambda r: -r["o15"])[:15]
+        o15 = sorted([r for r in fx if r["o15"] is not None and (r["o15p"] >= 1.2 if r["o15p"] else r["o15"] <= 80)], key=lambda r: -r["o15"])[:15]
         lists.append({"id": "o15acca", "name": "Over 1.5 %d-fold (bonus-friendly)" % len(o15), "acca": True,
                       "legs": [leg(r, "o15") for r in o15]})
         for k, name in MARKETS[1:]:
@@ -550,6 +670,19 @@ def history(con, today, days=31):
                     "score": None if r["ft_home"] is None else "%s-%s" % (r["ft_home"], r["ft_away"])}
         for lid, label, v in (("lead", "To take the lead", False), ("leadv", "To take the lead value", True)):
             legs = [lead_leg(*x) for x in lead_acca(fx, v)]
+            lists.append({"id": lid, "name": "%s %d-fold" % (label, len(legs)), "acca": True, "legs": legs})
+
+        def team_leg(r, s, p, kind):
+            mine, other = (r["ft_away"], r["ft_home"]) if s else (r["ft_home"], r["ft_away"])
+            won = None
+            if mine is not None:
+                went = r["up2_away" if s else "up2_home"]
+                won = mine >= 2 if kind == "g2" else True if mine > other else None if went is None else bool(went)
+            return {"home": r["home"], "away": r["away"], "league": r["league"], "kickoff": r["kickoff"][11:16], "m": kind,
+                    "team": r["away" if s else "home"], "p": p, "won": won,
+                    "score": None if r["ft_home"] is None else "%s-%s" % (r["ft_home"], r["ft_away"])}
+        for lid, label, kind in (("up2", "2 Up value", "up"), ("tg2", "Team goals", "g2")):
+            legs = [team_leg(*x, kind) for x in team_acca(fx, kind)]
             lists.append({"id": lid, "name": "%s %d-fold" % (label, len(legs)), "acca": True, "legs": legs})
         cor = sorted([r for r in fx if r["c10"] is not None], key=lambda r: -r["c10"])[:10]
         lists.append({"id": "c10", "name": "10+ corners top %d" % len(cor), "legs": [
@@ -670,10 +803,11 @@ def extra_leagues(today, until, con=None, now=None):
                 ta = rate(a, 1) * rate(h, 2) / avg
                 pg = lambda t: [st.get(t, [0])[0]] + ([round(st[t][1] / st[t][0], 2), round(st[t][2] / st[t][0], 2)] if st.get(t) else [None, None])
                 lead = lead_info([th, ta], edge, odds_1x2(r), over25_odds(r))
+                ex = team_info([th, ta], edge, odds_1x2(r), over25_odds(r))
                 if con is not None:
                     save_pick(con, "X%s|%s|%s" % (code, ko[:10], h), country + " · " + name, ko, h, a,
-                              market_chances(None, [round(th, 3), round(ta, 3)]), now, lead)
-                lg["fixtures"].append({"kickoff": ko, "home": h, "away": a,
+                              market_chances(None, [round(th, 3), round(ta, 3)]), now, lead, None, ex, book_o15(over25_odds(r)))
+                lg["fixtures"].append({"kickoff": ko, "home": h, "away": a, "ex": ex,
                                        "tg": [round(th, 3), round(ta, 3)], "ld": lead, "st": [pg(h), pg(a)],
                                        "games": [st.get(h, [0])[0], st.get(a, [0])[0]],
                                        "o25": over25_odds(r) or None})
@@ -800,12 +934,14 @@ def espn_result(ev):
 
 
 def espn_led(ev):
-    """Did each side go ahead at any point in the 90 minutes? (1/0 each), from the order of the goals. None if unclear."""
+    """[home led, away led, home went 2 up, away went 2 up] in the 90 minutes, from the order of the goals
+    (1/0 each, None where the score alone can't say). None if there's no result."""
     res = espn_result(ev)
     if not res:
         return None
+    from_score = (*lead_from_score(res), *up2_from_score(res))
     if None in res or res[2] == res[3] == 0:
-        return lead_from_score(res)
+        return from_score
     comp, home, _ = espn_sides(ev)
     hid = (home.get("team") or {}).get("id")
     goals = []
@@ -814,24 +950,21 @@ def espn_led(ev):
             continue
         t = [int(x) for x in re.findall(r"\d+", ((d.get("clock") or {}).get("displayValue") or ""))]
         if not t:
-            return lead_from_score(res)
+            return from_score
         if t[0] > 90 and len(t) == 1:
             continue
         goals.append((t[0], t[1] if len(t) > 1 else 0, (d.get("team") or {}).get("id") == hid))
-    diff, led = 0, [0, 0]
+    diff, best, worst = 0, 0, 0
     for _, _, is_home in sorted(goals, key=lambda g: g[:2]):
         diff += 1 if is_home else -1
-        if diff > 0:
-            led[0] = 1
-        elif diff < 0:
-            led[1] = 1
-    return tuple(led)
+        best, worst = max(best, diff), min(worst, diff)
+    return int(best > 0), int(worst < 0), int(best > 1), int(worst < -1)
 
 
 def save_led(con, mid, ev):
     led = espn_led(ev)
     if led:
-        con.execute("UPDATE picks SET led_home=?, led_away=? WHERE match_id=?", (*led, mid))
+        con.execute("UPDATE picks SET led_home=?, led_away=?, up2_home=?, up2_away=? WHERE match_id=?", (*led, mid))
 
 
 def espn_1x2(ev):
@@ -950,9 +1083,10 @@ def cups(today, until, days, con, now, share1, season):
                             round(s_ * (1 - share1), 2), round(c_ * (1 - share1), 2)]
                 # these stats don't know how strong each team's opponents were, so lean more on the bookies
                 lead = lead_info([th, ta], 1.0 if mid in neutral else 1.12, o12s.get(mid), o25s.get(mid), 0.7)
+                ex = team_info([th, ta], 1.0 if mid in neutral else 1.12, o12s.get(mid), o25s.get(mid), 0.7)
                 save_pick(con, mid, group + " · " + name, ko, hn, an,
-                          market_chances(xg, [round(th, 3), round(ta, 3)]), now, lead)
-                lg["fixtures"].append({"kickoff": ko, "home": hn, "away": an, "xg": xg, "p": p,
+                          market_chances(xg, [round(th, 3), round(ta, 3)]), now, lead, None, ex, book_o15(o25s.get(mid)))
+                lg["fixtures"].append({"kickoff": ko, "home": hn, "away": an, "ex": ex, "xg": xg, "p": p,
                                        "tg": [round(th, 3), round(ta, 3)], "ld": lead, "st": [st(fh), st(fa)],
                                        "o25": o25s.get(mid), "games": [fh[0], fa[0]], "est": True})
             if lg["fixtures"]:
@@ -1188,11 +1322,12 @@ def main():
             con.execute("INSERT OR REPLACE INTO predictions VALUES (?,?,?,?,?,?)",
                         (mid, e[0], e[1], p[0], p[1], now.isoformat()))
             lead = lead_info(tg, edge, o12s.get(mid), odds.get(mid))
+            ex = team_info(tg, edge, o12s.get(mid), odds.get(mid))
             cor = corner_chance(corners.get(code), h, a)
             save_pick(con, mid, country + " · " + name, ko, h, a,
                       market_chances([round(e[0], 2), round(e[1], 2)], [round(tg[0], 3), round(tg[1], 3)]), now,
-                      lead, cor[0] if cor else None)
-            lg["fixtures"].append({"kickoff": ko, "home": h, "away": a,
+                      lead, cor[0] if cor else None, ex, book_o15(odds.get(mid)))
+            lg["fixtures"].append({"kickoff": ko, "home": h, "away": a, "ex": ex,
                                    "xg": [round(e[0], 2), round(e[1], 2)], "p": p,
                                    "tg": [round(tg[0], 3), round(tg[1], 3)], "ld": lead, "cor": cor,
                                    "st": [per_game(s, h), per_game(s, a)],
@@ -1234,6 +1369,9 @@ def main():
     for mid, *sc in con.execute("""SELECT match_id, ht_home, ht_away, ft_home, ft_away FROM picks
                                    WHERE led_home IS NULL AND ft_home IS NOT NULL""").fetchall():
         con.execute("UPDATE picks SET led_home=?, led_away=? WHERE match_id=?", (*lead_from_score(sc), mid))
+    for mid, *sc in con.execute("""SELECT match_id, ht_home, ht_away, ft_home, ft_away FROM picks
+                                   WHERE up2_home IS NULL AND up_h IS NOT NULL AND ft_home IS NOT NULL""").fetchall():
+        con.execute("UPDATE picks SET up2_home=?, up2_away=? WHERE match_id=?", (*up2_from_score(sc), mid))
     con.commit()
     try:
         site["history"] = history(con, today)
