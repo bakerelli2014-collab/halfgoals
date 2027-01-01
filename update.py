@@ -19,6 +19,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import http.client
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -60,7 +61,7 @@ EXTRA = [
     ("AUT", "Bundesliga", "Austria"), ("DNK", "Superliga", "Denmark"), ("NOR", "Eliteserien", "Norway"),
     ("SWE", "Allsvenskan", "Sweden"), ("POL", "Ekstraklasa", "Poland"), ("SWZ", "Super League", "Switzerland"),
     ("IRL", "Premier Division", "Ireland"), ("FIN", "Veikkausliiga", "Finland"), ("ROU", "Liga 1", "Romania"),
-    ("RUS", "Premier League", "Russia"), ("USA", "MLS", "USA"), ("BRA", "Serie A", "Brazil"),
+    ("USA", "MLS", "USA"), ("BRA", "Serie A", "Brazil"),
     ("ARG", "Liga Profesional", "Argentina"), ("MEX", "Liga MX", "Mexico"), ("JPN", "J1 League", "Japan"),
     ("CHN", "Super League", "China"),
 ]
@@ -89,7 +90,7 @@ def download(url):
     """Returns the file's text. Falls back to Windows' built-in curl if Python can't verify the site."""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "HalfGoals/1.0"})
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=40) as r:
             raw = r.read()
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -106,6 +107,8 @@ def download(url):
         raw, _, code = out.stdout.rpartition(b"\n")
         if code.strip() == b"404":
             return None
+    except (OSError, http.client.HTTPException) as e:  # e.g. the site stopped answering half way through
+        sys.exit("Could not download %s (%s)" % (url, e))
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -437,7 +440,7 @@ def save_pick(con, mid, league, ko, h, a, ch, now, lead=None, c10=None):
                    ON CONFLICT(match_id) DO UPDATE SET kickoff=excluded.kickoff, p_each=excluded.p_each,
                    btts=excluded.btts, o15=excluded.o15, o25=excluded.o25, o35=excluded.o35""",
                 (mid, league, ko, h, a, ch["each"], ch["btts"], ch["o15"], ch["o25"], ch["o35"]))
-    con.execute("UPDATE picks SET lead_h=?, lead_a=?, lead_hp=?, lead_ap=?, c10=? WHERE match_id=?",
+    con.execute("UPDATE picks SET lead_h=?, lead_a=?, lead_hp=?, lead_ap=?, c10=COALESCE(?, c10) WHERE match_id=?",
                 (*(lead or [None] * 4), c10, mid))
 
 
@@ -504,10 +507,12 @@ def lead_acca(fx, value):
     return out
 
 
-def history(con, today, days=7):
-    """How each day's lists did, for the last few days that have results."""
+def history(con, today, days=31):
+    """How each day's lists did over the last month."""
+    from datetime import timedelta
+    first = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=days)).strftime("%Y-%m-%d")
     con.row_factory = sqlite3.Row
-    rows = [dict(r) for r in con.execute("SELECT * FROM picks WHERE kickoff < ? ORDER BY kickoff", (today,))]
+    rows = [dict(r) for r in con.execute("SELECT * FROM picks WHERE kickoff >= ? AND kickoff < ? ORDER BY kickoff", (first, today))]
     con.row_factory = None
     by_day = {}
     for r in rows:
@@ -553,8 +558,6 @@ def history(con, today, days=7):
              "score": None if r["corners"] is None else "%d corners" % r["corners"]} for r in cor]})
         lists = [l for l in lists if len(l["legs"]) >= (2 if l.get("acca") else 1)]
         out.append({"day": d, "lists": lists})
-        if len(out) >= days:
-            break
     return out
 
 
@@ -565,6 +568,23 @@ def soft_download(url):
     except SystemExit:
         print("  (couldn't download %s, skipping)" % url)
         return None
+
+
+FAILED = []
+
+
+def steady_download(url):
+    """Tries a few times, then carries on without the file: the database still has everything from last time."""
+    import time
+    for wait in ((0, 10, 30) if len(FAILED) < 3 else (0,)):  # if the whole site is down, don't wait on every file
+        time.sleep(wait)
+        try:
+            return download(url)
+        except SystemExit as e:
+            print("  %s" % e)
+    FAILED.append(url)
+    print("  Carrying on with the results already saved.")
+    return None
 
 
 def any_rows(text):
@@ -685,8 +705,9 @@ CUPS = [  # (ESPN code, name, the button it sits under on the site)
     ("aut.2", "2. Liga", "Austria"), ("sui.2", "Challenge League", "Switzerland"), ("den.2", "1st Division", "Denmark"),
     ("tur.2", "1. Lig", "Turkey"), ("isr.1", "Premier League", "Israel"), ("cyp.1", "First Division", "Cyprus"),
     ("nir.1", "Premiership", "Northern Ireland"), ("wal.1", "Cymru Premier", "Wales"),
-    ("ksa.1", "Pro League", "Saudi Arabia"), ("aus.1", "A-League", "Australia"),
+    ("aus.1", "A-League", "Australia"),
 ]
+REMOVED = ["Cksa.1", "XRUS"]  # Saudi Arabia, Russia
 CUP_G = 1.35  # goals per team per game, used until a team has played plenty
 CUP_K = 6
 
@@ -1102,7 +1123,7 @@ def main():
     for code, name, country in LEAGUES:
         con.execute("INSERT OR REPLACE INTO leagues VALUES (?,?)", (code, name))
         print("Downloading %s %s results..." % (country, name))
-        res = rows(download("%s/mmz4281/%s/%s.csv" % (BASE, code_season, code)))
+        res = rows(steady_download("%s/mmz4281/%s/%s.csv" % (BASE, code_season, code)))
         for r in res:
             save_match(con, code, season, r, played=True)
         print("  %d results" % len(res))
@@ -1114,7 +1135,7 @@ def main():
                     con.execute("UPDATE picks SET corners=? WHERE match_id=?", (hc + ac, mid))
 
     print("Downloading upcoming fixtures...")
-    fx = rows(download(BASE + "/fixtures.csv"))
+    fx = rows(steady_download(BASE + "/fixtures.csv"))
     codes = {c for c, _, _ in LEAGUES}
     mine = []
     odds, o12s = {}, {}
@@ -1143,6 +1164,8 @@ def main():
 
     now = datetime.now()
     today = now.strftime("%Y-%m-%d")
+    for gone in REMOVED:  # leagues taken off the site: forget their upcoming picks
+        con.execute("DELETE FROM picks WHERE match_id LIKE ? AND kickoff >= ?", (gone + "|%", today))
     until = now.timestamp() + days * 86400
     site = {"updated": now.strftime("%a %d %b %Y, %H:%M"), "season": season, "leagues": []}
     for code, name, country in LEAGUES:
